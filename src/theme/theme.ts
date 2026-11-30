@@ -25,6 +25,7 @@ const fonts = {
 };
 
 export const theme = {
+  colorScheme: "light",
   fonts,
   colors: {
     shade: "#000000",
@@ -129,14 +130,6 @@ export const theme = {
       light: "#e5e7eb",
       medium: "#d1d5db",
       dark: "#9ca3af",
-    },
-    table: {
-      headerBg: "#3b82f6",
-      headerText: "#ffffff",
-      rowEvenBg: "#ffffff",
-      rowOddBg: "#f8f8ff",
-      rowText: "#1f2937",
-      border: "#e5e7eb",
     },
     modal: {
       headerBg: "#3b82f6",
@@ -259,6 +252,7 @@ export const theme = {
 
 export const darkTheme: Theme = {
   ...theme,
+  colorScheme: "dark",
   colors: {
     shade: theme.colors.shade,
     primary: {
@@ -361,14 +355,6 @@ export const darkTheme: Theme = {
       light: "#374151",
       medium: "#4b5563",
       dark: "#6b7280",
-    },
-    table: {
-      headerBg: "#171f2e",
-      headerText: "#d1d5db",
-      rowEvenBg: "#111827",
-      rowOddBg: "#1a2332",
-      rowText: "#e5e7eb",
-      border: "#374151",
     },
     modal: {
       headerBg: "#171f2e",

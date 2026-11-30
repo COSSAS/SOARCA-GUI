@@ -46,6 +46,10 @@ export const GlobalStyles = createGlobalStyle`
     height: 100%;
   }
 
+  html {
+    color-scheme: ${({ theme }) => theme.colorScheme};
+  }
+
   body {
     font-family: ${({ theme }) => theme.fonts.family.primary};
     color: ${({ theme }) => theme.colors.text.primary};

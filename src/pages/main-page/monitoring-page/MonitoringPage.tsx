@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   IconExclamationCircle,
   IconCheck,
@@ -11,22 +12,15 @@ import { useNavigate } from "react-router";
 import { getReporterState } from "@/api/reporter";
 import {
   Badge,
-  CardBody,
-  CardContainer,
-  CardHeader,
   CardTitle,
-  Cell,
-  CenteredCardContent,
-  HeaderCell,
+  DataTable,
+  HeaderActions,
   Icon,
   QueryError,
-  Row,
-  Spacer,
   Spinner,
-  Table,
-  TableBody,
-  TableHead,
-  Text,
+  TableInset,
+  TablePage,
+  TableToolbar,
 } from "@/components";
 import { ThemeSize, ThemeVariant } from "@/components/utils";
 import { PlaybookExecutionStatus } from "@/enums";
@@ -41,13 +35,12 @@ import {
   formatDuration,
   parseDate,
   PATHS,
-  sortByNumber,
 } from "@/utils";
 
 interface PlaybookRow {
   id: string;
   name: string;
-  startTime: string;
+  started: string;
   durationMs?: number;
   status: PlaybookExecutionStatus;
   hasActionRequired: boolean; // this will indicate if there are ongoing manual actions that require user intervention
@@ -60,26 +53,49 @@ const hasOngoingManualActions = (report: PlaybookExecutionReport): boolean => {
   );
 };
 
-const parseReportToRows = (
-  reports: PlaybookExecutionReport[],
-): PlaybookRow[] => {
-  const newestFirst = sortByNumber(
-    reports,
-    (report) => parseDate(report.started)?.getTime(),
-    false,
-  );
-  return newestFirst.map((report) => {
-    const status = getPlaybookStatusFromSoarcaStatus(report.status);
-    return {
-      id: report.execution_id,
-      name: report.name,
-      startTime: formatDateTime(report.started),
-      durationMs: computeDurationMs(report.started, report.ended),
-      status,
-      hasActionRequired: hasOngoingManualActions(report),
-    };
-  });
-};
+const toRow = (report: PlaybookExecutionReport): PlaybookRow => ({
+  id: report.execution_id,
+  name: report.name,
+  started: report.started,
+  durationMs: computeDurationMs(report.started, report.ended),
+  status: getPlaybookStatusFromSoarcaStatus(report.status),
+  hasActionRequired: hasOngoingManualActions(report),
+});
+
+const columns: ColumnDef<PlaybookRow>[] = [
+  { id: "name", accessorKey: "name", header: "Playbook name", size: 4 },
+  {
+    id: "started",
+    accessorFn: (r) => parseDate(r.started)?.getTime() ?? 0,
+    header: "Start time",
+    size: 2,
+    cell: ({ row }) => formatDateTime(row.original.started),
+  },
+  {
+    id: "duration",
+    accessorFn: (r) => r.durationMs ?? -1,
+    header: "Execution duration",
+    size: 2,
+    cell: ({ row }) => formatDuration(row.original.durationMs),
+  },
+  {
+    id: "status",
+    accessorKey: "status",
+    header: "Status",
+    size: 2,
+    cell: ({ row: { original: r } }) => (
+      <Badge
+        $variant={getBadgeVariantFromStatus(r.status)}
+        title={r.hasActionRequired ? "Manual action(s) needed" : undefined}
+      >
+        {r.status}
+        {r.hasActionRequired && (
+          <Icon $icon={IconExclamationCircle} $size={ThemeSize.Small} />
+        )}
+      </Badge>
+    ),
+  },
+];
 
 export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
@@ -88,83 +104,50 @@ export const MonitoringPage: React.FC = () => {
     queryFn: getReporterState,
     refetchInterval: (q) => (q.state.error ? 10000 : 1000),
   });
-
-  const rows = parseReportToRows(query.data || []);
-
-  const navigateToExecutionDetail = (executionId: string) => {
-    navigate(PATHS.MONITORING.DETAIL.replace(":executionId", executionId));
-  };
-
-  const renderBody = () => {
-    if (query.isLoading)
-      return (
-        <CenteredCardContent>
-          <Spinner $size={ThemeSize.Medium} />
-        </CenteredCardContent>
-      );
-    if (query.isLoadingError)
-      return <QueryError query={query} fallback="Could not load executions" />;
-    if (rows.length === 0)
-      return <Text>It looks like nothing is happening...</Text>;
-    return (
-      <Table>
-        <TableHead>
-          <tr>
-            <HeaderCell>Playbook name</HeaderCell>
-            <HeaderCell>Start time</HeaderCell>
-            <HeaderCell>Execution duration</HeaderCell>
-            <HeaderCell>Status</HeaderCell>
-          </tr>
-        </TableHead>
-        <TableBody>
-          {rows.map((r) => (
-            <Row
-              key={r.id}
-              $isClickable
-              onClick={() => navigateToExecutionDetail(r.id)}
-            >
-              <Cell>{r.name}</Cell>
-              <Cell>{r.startTime}</Cell>
-              <Cell>{formatDuration(r.durationMs)}</Cell>
-              <Cell>
-                <Badge
-                  $variant={getBadgeVariantFromStatus(r.status)}
-                  title={
-                    r.hasActionRequired ? "Manual action(s) needed" : undefined
-                  }
-                >
-                  {r.status}
-                  {r.hasActionRequired && (
-                    <Icon
-                      $icon={IconExclamationCircle}
-                      $size={ThemeSize.Small}
-                    />
-                  )}
-                </Badge>
-              </Cell>
-            </Row>
-          ))}
-        </TableBody>
-      </Table>
-    );
-  };
+  const rows = (query.data ?? []).map(toRow);
 
   return (
-    <CardContainer>
-      <PlaybooksExecutionsCardHeader rows={rows} />
-      <CardBody>{renderBody()}</CardBody>
-    </CardContainer>
+    <TablePage>
+      <PlaybooksExecutionsHeader
+        rows={query.data !== undefined ? rows : undefined}
+      />
+      <TableInset>
+        {query.isLoading ? (
+          <Spinner $size={ThemeSize.Medium} />
+        ) : query.isLoadingError ? (
+          <QueryError query={query} fallback="Could not load executions" />
+        ) : (
+          <DataTable
+            data={rows}
+            columns={columns}
+            label="Playbook executions"
+            emptyMessage="It looks like nothing is happening..."
+            initialSorting={[{ id: "started", desc: true }]}
+            getRowId={(r) => r.id}
+            minWidth={760}
+            onRowClick={(r) =>
+              navigate(
+                PATHS.MONITORING.DETAIL.replace(
+                  ":executionId",
+                  encodeURIComponent(r.id),
+                ),
+              )
+            }
+          />
+        )}
+      </TableInset>
+    </TablePage>
   );
 };
 
-interface PlaybooksExecutionsCardHeaderProps {
-  rows: PlaybookRow[];
+interface PlaybooksExecutionsHeaderProps {
+  rows?: PlaybookRow[];
 }
 
-const PlaybooksExecutionsCardHeader: React.FC<
-  PlaybooksExecutionsCardHeaderProps
-> = ({ rows }) => {
-  const groupedByStatus = Object.groupBy(rows, (r) => r.status);
+const PlaybooksExecutionsHeader: React.FC<PlaybooksExecutionsHeaderProps> = ({
+  rows,
+}) => {
+  const groupedByStatus = rows ? Object.groupBy(rows, (r) => r.status) : {};
 
   const executedCount =
     groupedByStatus[PlaybookExecutionStatus.Executed]?.length || 0;
@@ -174,22 +157,24 @@ const PlaybooksExecutionsCardHeader: React.FC<
     groupedByStatus[PlaybookExecutionStatus.Failed]?.length || 0;
 
   return (
-    <CardHeader>
+    <TableToolbar>
       <CardTitle>Playbooks executions</CardTitle>
-      <Spacer $direction="horizontal" $gap="md">
-        <Badge $variant={ThemeVariant.Success}>
-          <Icon $icon={IconCheck} /> {PlaybookExecutionStatus.Executed}{" "}
-          <strong>{executedCount}</strong>
-        </Badge>
-        <Badge $variant={ThemeVariant.Warning}>
-          <Icon $icon={IconPlayerPlay} /> {PlaybookExecutionStatus.Running}{" "}
-          <strong>{runningCount}</strong>
-        </Badge>
-        <Badge $variant={ThemeVariant.Error}>
-          <Icon $icon={IconX} /> {PlaybookExecutionStatus.Failed}{" "}
-          <strong>{failedCount}</strong>
-        </Badge>
-      </Spacer>
-    </CardHeader>
+      {rows && (
+        <HeaderActions>
+          <Badge $variant={ThemeVariant.Success}>
+            <Icon $icon={IconCheck} /> {PlaybookExecutionStatus.Executed}{" "}
+            <strong>{executedCount}</strong>
+          </Badge>
+          <Badge $variant={ThemeVariant.Warning}>
+            <Icon $icon={IconPlayerPlay} /> {PlaybookExecutionStatus.Running}{" "}
+            <strong>{runningCount}</strong>
+          </Badge>
+          <Badge $variant={ThemeVariant.Error}>
+            <Icon $icon={IconX} /> {PlaybookExecutionStatus.Failed}{" "}
+            <strong>{failedCount}</strong>
+          </Badge>
+        </HeaderActions>
+      )}
+    </TableToolbar>
   );
 };
