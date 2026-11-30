@@ -1,5 +1,6 @@
 import { CodeEditor } from "./CodeEditor";
-import { Input, Select } from "./Form";
+import { Input } from "./Form";
+import { SearchSelect } from "./SearchSelect";
 import { ThemeSize } from "./utils";
 
 interface VariableInputProps {
@@ -15,17 +16,15 @@ interface VariableInputProps {
 }
 
 type TextFormat = {
-  inputType?: "number" | "url";
+  inputType?: "number";
   step?: string;
   placeholder: string;
-  pattern?: string;
 };
 
 const INTEGER_FORMAT: TextFormat = {
   inputType: "number",
   step: "1",
   placeholder: "Enter integer value",
-  pattern: "^-?\\d+$",
 };
 
 const TEXT_FORMATS: Record<string, TextFormat> = {
@@ -35,46 +34,107 @@ const TEXT_FORMATS: Record<string, TextFormat> = {
     inputType: "number",
     step: "any",
     placeholder: "Enter float value",
-    pattern: "^-?\\d+(\\.\\d+)?$",
+  },
+  hexstring: {
+    placeholder: "4a6f686e",
   },
   "ipv4-addr": {
     placeholder: "192.168.1.1",
-    pattern: "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$",
   },
   "ipv6-addr": {
     placeholder: "2001:0db8:85a3::8a2e:0370:7334",
-    pattern: "^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$",
   },
   "mac-addr": {
     placeholder: "00:1A:2B:3C:4D:5E",
-    pattern: "^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$",
   },
-  uri: { inputType: "url", placeholder: "https://example.com" },
+  uri: { placeholder: "https://example.com" },
   uuid: {
     placeholder: "550e8400-e29b-41d4-a716-446655440000",
-    pattern:
-      "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
   },
-  hash: { placeholder: "Hash value (hex string)", pattern: "^[a-fA-F0-9]+$" },
+  hash: { placeholder: "Hash value (hex string)" },
   "md5-hash": {
     placeholder: "MD5 hash (32 characters)",
-    pattern: "^[a-fA-F0-9]{32}$",
   },
   "sha256-hash": {
     placeholder: "SHA-256 hash (64 characters)",
-    pattern: "^[a-fA-F0-9]{64}$",
   },
 };
 
-const isInvalidJson = (text: string) => {
-  if (text.trim() === "") return false;
+const isValidDictionary = (text: string): boolean => {
   try {
-    JSON.parse(text);
-    return false;
+    const parsed: unknown = JSON.parse(text);
+    return (
+      typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    );
   } catch {
-    return true;
+    return false;
   }
 };
+
+const FORMAT_CHECKS: Record<string, { pattern: RegExp; message: string }> = {
+  integer: { pattern: /^-?\d+$/, message: "Enter a whole number." },
+  long: { pattern: /^-?\d+$/, message: "Enter a whole number." },
+  hexstring: {
+    pattern: /^[0-9a-fA-F]+$/,
+    message: "Use hexadecimal digits only (0-9, a-f).",
+  },
+  "ipv4-addr": {
+    pattern:
+      /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\/(?:3[0-2]|[12]?\d))?$/,
+    message: "Enter a valid IPv4 address (e.g. 192.168.1.1).",
+  },
+  "ipv6-addr": {
+    pattern: /^[0-9a-fA-F]*:[0-9a-fA-F:.]*(?:\/(?:12[0-8]|1[01]\d|[1-9]?\d))?$/,
+    message: "Enter a valid IPv6 address (e.g. 2001:db8::1).",
+  },
+  "mac-addr": {
+    pattern: /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/,
+    message: "Enter a valid MAC address (e.g. 00:1A:2B:3C:4D:5E).",
+  },
+  uuid: {
+    pattern:
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    message: "Enter a valid UUID.",
+  },
+  hash: { pattern: /^[a-fA-F0-9]+$/, message: "Enter a hexadecimal hash." },
+  "md5-hash": {
+    pattern: /^[a-fA-F0-9]{32}$/,
+    message: "Enter a 32-character hexadecimal MD5 hash.",
+  },
+  "sha256-hash": {
+    pattern: /^[a-fA-F0-9]{64}$/,
+    message: "Enter a 64-character hexadecimal SHA-256 hash.",
+  },
+};
+
+/** Validates a CACAO variable value for the given type. Returns an error message or undefined. */
+export function validateVariableValue(
+  type: string,
+  value: string,
+  required = false,
+): string | undefined {
+  if (value === "") return required ? "Value is required." : undefined;
+  if (type === "bool")
+    return value === "true" || value === "false"
+      ? undefined
+      : "Select True or False.";
+  if (type === "float")
+    return value.trim() !== "" && Number.isFinite(Number(value))
+      ? undefined
+      : "Enter a valid number.";
+  if (type === "dictionary")
+    return isValidDictionary(value) ? undefined : "Enter a valid JSON object.";
+  if (type === "uri") {
+    try {
+      new URL(value);
+      return undefined;
+    } catch {
+      return "Enter a valid URI (e.g. https://example.com).";
+    }
+  }
+  const check = FORMAT_CHECKS[type];
+  return check && !check.pattern.test(value) ? check.message : undefined;
+}
 
 /** Input for a CACAO variable value. The control and its checks depend on the variable type. */
 export const VariableInput: React.FC<VariableInputProps> = ({
@@ -88,39 +148,25 @@ export const VariableInput: React.FC<VariableInputProps> = ({
   onChange,
 }) => {
   const change = (next: string) => onChange(variableKey, next);
+  const invalid = value !== "" && !!validateVariableValue(type, value);
 
   switch (type) {
     case "bool":
       return (
-        <Select
-          id={id}
+        <SearchSelect
+          inputId={id}
           $size={$size}
-          $value={value}
-          onChange={(e) => change(e.target.value)}
-          disabled={disabled}
-          aria-required={$required || undefined}
+          $searchable={false}
+          $clearable={!$required}
+          $value={value || undefined}
+          $onChange={(next) => change(next ?? "")}
+          $disabled={disabled}
+          $required={$required}
           $placeholder="Not set"
           $options={[
             { value: "true", label: "True" },
             { value: "false", label: "False" },
           ]}
-        />
-      );
-    case "hexstring":
-      return (
-        <Input
-          id={id}
-          $size={$size}
-          type="text"
-          value={value}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val === "" || /^0x[0-9a-fA-F]*$/.test(val)) change(val);
-          }}
-          disabled={disabled}
-          aria-required={$required || undefined}
-          placeholder="0x..."
-          pattern="^0x[0-9a-fA-F]*$"
         />
       );
     case "dictionary":
@@ -132,7 +178,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           disabled={disabled}
           $required={$required}
           placeholder='{"key": "value"}'
-          $hasError={isInvalidJson(value)}
+          $hasError={invalid}
           $minHeight="100px"
         />
       );
@@ -144,6 +190,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
         <Input
           id={id}
           $size={$size}
+          $hasError={invalid}
           type={format.inputType ?? "text"}
           step={format.step}
           value={value}
@@ -151,7 +198,6 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           disabled={disabled}
           aria-required={$required || undefined}
           placeholder={format.placeholder}
-          pattern={format.pattern}
         />
       );
     }

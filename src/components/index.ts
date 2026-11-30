@@ -6,6 +6,7 @@ export * from "./CodeEditor";
 export * from "./ConfirmDialog";
 export * from "./Containers";
 export * from "./CopyButton";
+export * from "./DataTable";
 export * from "./Details";
 export * from "./ExportButton";
 export * from "./export";

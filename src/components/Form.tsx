@@ -15,9 +15,11 @@ interface ControlSizeProps {
  * @example
  * <Input type="search" $size={ThemeSize.Small} placeholder="Search" />
  */
-export const Input = styled.input<ControlSizeProps>`
+export const Input = styled.input<ControlSizeProps & { $hasError?: boolean }>`
   width: 100%;
-  border: 1px solid ${({ theme }) => theme.colors.border.medium};
+  border: 1px solid
+    ${({ theme, $hasError }) =>
+      $hasError ? theme.colors.error.border : theme.colors.border.medium};
   border-radius: ${({ theme }) => theme.radius.md};
 
   ${({ $size = ThemeSize.Medium, theme }) => {
@@ -58,136 +60,6 @@ export const Input = styled.input<ControlSizeProps>`
     background: ${({ theme }) => theme.colors.background.secondary};
   }
 `;
-
-/**
- * Styled select element keeping the same visuals as the `Input` component.
- * Option elements are styled where supported by the browser.
- */
-const StyledSelect = styled.select<ControlSizeProps>`
-  width: 100%;
-  border: 1px solid ${({ theme }) => theme.colors.border.medium};
-  border-radius: ${({ theme }) => theme.radius.md};
-
-  ${({ $size = ThemeSize.Medium, theme }) => {
-    const { height, paddingX } = getControlSize(theme, $size);
-    return `
-      height: ${height};
-      padding: 0 ${theme.spacing["2xl"]} 0 ${paddingX};
-    `;
-  }};
-
-  font: ${({ theme }) => theme.typography.body.font};
-  font-size: ${({ $size = ThemeSize.Medium, theme }) =>
-    getControlSize(theme, $size).fontSize};
-  color: ${({ theme }) => theme.colors.text.primary};
-
-  -webkit-appearance: none;
-  appearance: none;
-  background-color: ${({ theme }) => theme.colors.background.primary};
-  background-image: ${({ theme }) => {
-    const color = theme.colors.text.tertiary.replace("#", "%23");
-    return `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='${color}' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C%2Fsvg%3E")`;
-  }};
-  background-repeat: no-repeat;
-  background-position: right ${({ theme }) => theme.spacing.md} center;
-
-  transition: border-color ${({ theme }) => theme.transitions.base};
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.primary.hover};
-  }
-  &:focus {
-    border-color: ${({ theme }) => theme.colors.primary.main};
-    outline: none;
-    box-shadow:
-      0 0 8px 0px ${({ theme }) => theme.colors.primary.main}20,
-      0 0 12px 0px ${({ theme }) => theme.colors.primary.main}10;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-    background-color: ${({ theme }) => theme.colors.background.secondary};
-  }
-
-  & > option {
-    padding: ${({ theme }) => `${theme.spacing.md}`};
-    border-radius: ${({ theme }) => theme.radius.md};
-
-    font: ${({ theme }) => theme.typography.body.font};
-    line-height: 1.75;
-    color: ${({ theme }) => theme.colors.text.primary};
-
-    background: ${({ theme }) => theme.colors.background.primary};
-  }
-
-  & > option:hover {
-    background: ${({ theme }) => theme.colors.background.secondary};
-  }
-`;
-
-const StyledOption = styled.option`
-  padding: ${({ theme }) => `${theme.spacing.md}`};
-  border-radius: ${({ theme }) => theme.radius.md};
-
-  font: ${({ theme }) => theme.typography.body.font};
-  line-height: 1.75;
-  color: ${({ theme }) => theme.colors.text.primary};
-
-  background: ${({ theme }) => theme.colors.background.primary};
-`;
-
-export interface SelectProps
-  extends
-    Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "value">,
-    ControlSizeProps {
-  $value?: string | number;
-  $onChange?: (value: string) => void;
-  $options: Array<{
-    value: string;
-    label: React.ReactNode;
-    disabled?: boolean;
-  }>;
-  $placeholder?: string;
-}
-
-/**
- * Controlled Select component that accepts `$value`, `$onChange` and `$options`.
- * Renders styled options and falls back to children if provided.
- * @param $value - Controlled value of the select (string|number).
- * @param $onChange - Handler invoked with the selected value.
- * @param $options - Array of options to render: { value, label, disabled? }.
- * @param $placeholder - Optional placeholder entry rendered with empty value.
- * @param $size - Same sizes as Button. Defaults to Medium.
- */
-export const Select: React.FC<SelectProps> = ({
-  $value,
-  $onChange,
-  $options,
-  $placeholder,
-  children,
-  ...rest
-}) => {
-  const handleChange: React.ChangeEventHandler<HTMLSelectElement> = (e) => {
-    if ($onChange) $onChange(e.target.value);
-    if (rest.onChange)
-      (rest.onChange as React.ChangeEventHandler<HTMLSelectElement>)(e);
-  };
-
-  return (
-    <StyledSelect value={$value} onChange={handleChange} {...rest}>
-      {typeof $placeholder === "string" && (
-        <StyledOption value="">{$placeholder}</StyledOption>
-      )}
-      {($options || []).map((opt) => (
-        <StyledOption key={opt.value} value={opt.value} disabled={opt.disabled}>
-          {opt.label}
-        </StyledOption>
-      ))}
-      {children}
-    </StyledSelect>
-  );
-};
 
 /**
  * Form group container for label + input pairs with consistent spacing.

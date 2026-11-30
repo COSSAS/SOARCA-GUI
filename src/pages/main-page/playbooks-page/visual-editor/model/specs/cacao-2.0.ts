@@ -9,9 +9,12 @@ import {
   IconRepeat,
 } from "@tabler/icons-react";
 
+import { VARIABLE_TYPES } from "@/cacaoResources";
 import { ThemeVariant } from "@/components/utils";
 
 import type { CacaoSpec, Field, StepField } from "./types";
+
+export { VARIABLE_TYPES };
 
 // Open vocabulary from the spec. These are suggestions: other values are allowed.
 const AGENT_TARGET_TYPES = [
@@ -33,23 +36,7 @@ const variableEntry: Field[] = [
     label: "Type",
     kind: "text",
     required: true,
-    vocabulary: [
-      "bool",
-      "dictionary",
-      "float",
-      "hexstring",
-      "integer",
-      "ipv4-addr",
-      "ipv6-addr",
-      "long",
-      "mac-addr",
-      "hash",
-      "md5-hash",
-      "sha256-hash",
-      "string",
-      "uri",
-      "uuid",
-    ],
+    vocabulary: [...VARIABLE_TYPES],
   },
   { key: "value", label: "Value", kind: "variable-value" },
   { key: "description", label: "Description", kind: "text" },

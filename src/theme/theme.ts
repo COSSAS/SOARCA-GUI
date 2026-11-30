@@ -143,6 +143,16 @@ export const theme = {
       headerText: "#ffffff",
       border: "#d9e8fb",
     },
+    dataTable: {
+      headerBg: "#3b82f6",
+      headerText: "#ffffff",
+      headerHoverText: "#dbeafe",
+      bodyBg: "#f8f8ff",
+      footerBg: "#ffffff",
+      rowHoverBg: "#dceaff",
+      detailBg: "#eff6ff",
+      border: "#d9e8fb",
+    },
     palette: {
       primary: "#3b82f6",
       primaryDark: "#1f5fad",
@@ -363,6 +373,16 @@ export const darkTheme: Theme = {
     modal: {
       headerBg: "#171f2e",
       headerText: "#d1d5db",
+      border: "#374151",
+    },
+    dataTable: {
+      headerBg: "#171f2e",
+      headerText: "#d1d5db",
+      headerHoverText: "#60a5fa",
+      bodyBg: "#111827",
+      footerBg: "#171f2e",
+      rowHoverBg: "#263c55",
+      detailBg: "#171f2e",
       border: "#374151",
     },
     palette: {
