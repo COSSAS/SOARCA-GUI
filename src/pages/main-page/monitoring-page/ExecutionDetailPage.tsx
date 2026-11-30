@@ -8,14 +8,12 @@ import React from "react";
 import { useParams } from "react-router";
 
 import { getReportOfExecutionById } from "@/api/reporter";
-import { getErrorFromApiResponse } from "@/api/utils";
 import {
   Badge,
   CardBody,
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
   DetailsGrid,
   DetailsItem,
   DetailsValue,
@@ -24,7 +22,7 @@ import {
   Icon,
   Link,
   Spacer,
-  Spinner,
+  QueryState,
   Tabs,
   TabsProvider,
   Text,
@@ -53,7 +51,7 @@ const TABS = { timeline: "timeline", detailed: "detailed" } as const;
 
 export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["report", executionId],
     queryFn: () => getReportOfExecutionById(executionId!),
     enabled: !!executionId,
@@ -64,22 +62,11 @@ export const ExecutionDetailPage: React.FC = () => {
     refetchIntervalInBackground: true,
   });
 
-  const report: PlaybookExecutionReport | undefined = data;
+  const { data: report, refetch } = query;
   const steps = Object.values(report?.step_results || {});
   const status = getPlaybookStatusFromSoarcaStatus(report?.status);
-  const parsedError = getErrorFromApiResponse(error);
 
   const renderBody = () => {
-    if (isLoading)
-      return (
-        <CenteredCardContent>
-          <Spinner $size={ThemeSize.Medium} />
-        </CenteredCardContent>
-      );
-    if (isError)
-      return (
-        <Text>{parsedError?.message || "Could not load execution report"}</Text>
-      );
     if (!report) return <Text>No report data found for this execution.</Text>;
 
     return (
@@ -169,7 +156,14 @@ export const ExecutionDetailPage: React.FC = () => {
         <CardHeader>
           <CardTitle>{report?.name ?? "Execution report"}</CardTitle>
         </CardHeader>
-        <CardBody>{renderBody()}</CardBody>
+        <CardBody>
+          <QueryState
+            query={query}
+            errorMessage="Could not load execution report"
+          >
+            {renderBody()}
+          </QueryState>
+        </CardBody>
       </CardContainer>
     </Spacer>
   );
