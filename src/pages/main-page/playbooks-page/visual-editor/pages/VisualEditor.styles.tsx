@@ -9,10 +9,6 @@ const PANEL_BORDERS_WIDTH = "2px";
 const fadeWhenCollapsed = css<{ $collapsed: boolean }>`
   opacity: ${({ $collapsed }) => ($collapsed ? 0 : 1)};
   transition: opacity ${({ theme }) => theme.transitions.base};
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 `;
 
 export const EditorScroll = styled(ScrollArea)`
@@ -37,10 +33,6 @@ export const EditorLayout = styled.div<{
   padding: ${({ theme }) => theme.spacing.lg};
 
   transition: grid-template-columns ${({ theme }) => theme.transitions.base};
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 `;
 
 export const EditorFallback = styled.div`
@@ -56,7 +48,6 @@ export const Toolbar = styled.div`
 
 export const ToolbarTitle = styled.h2`
   flex: 1;
-  margin: 0;
   font: ${({ theme }) => theme.typography.h2.font};
   color: ${({ theme }) => theme.colors.text.primary};
 `;
@@ -115,7 +106,6 @@ export const SidePanelTitle = styled.h3`
   align-items: center;
 
   min-width: 0;
-  margin: 0;
 
   font: ${({ theme }) => theme.typography.h3.font};
   color: ${({ theme }) => theme.colors.text.primary};

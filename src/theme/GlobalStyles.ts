@@ -18,6 +18,10 @@ export const GlobalStyles = createGlobalStyle`
     background: none;
   }
 
+  a {
+    text-decoration: none;
+  }
+
   /* Headings are chosen for document structure; their look comes from theme.typography. */
   h1, h2, h3, h4, h5, h6 {
     font-size: inherit;
@@ -53,5 +57,16 @@ export const GlobalStyles = createGlobalStyle`
   * {
     scrollbar-color: ${({ theme }) => theme.colors.primary.main} transparent;
     scrollbar-width: thin;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
   }
 `;

@@ -28,13 +28,11 @@ export const SectionTitle = styled.div`
 `;
 
 export const Hint = styled.p`
-  margin: 0;
   font: ${({ theme }) => theme.typography.caption.font};
   color: ${({ theme }) => theme.colors.text.tertiary};
 `;
 
 export const IssueList = styled.ul`
-  margin: 0;
   padding-left: ${({ theme }) => theme.spacing.lg};
   font: ${({ theme }) => theme.typography.caption.font};
 `;
@@ -152,11 +150,8 @@ export const IssueCount = styled.span<{ $blocking: boolean }>`
 `;
 
 export const EntryList = styled.ul`
-  margin: 0;
-  padding: 0;
   border: 1px solid ${({ theme }) => theme.colors.border.light};
   border-radius: ${({ theme }) => theme.radius.md};
-
   list-style: none;
 `;
 

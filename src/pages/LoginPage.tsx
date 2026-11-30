@@ -267,13 +267,6 @@ const ProviderButton = styled(Button)`
     pointer-events: none;
     opacity: ${({ theme }) => theme.interactions.disabledOpacity};
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .provider-arrow {
-      transform: none;
-      transition: none;
-    }
-  }
 `;
 
 const ProviderIdentity = styled.span`

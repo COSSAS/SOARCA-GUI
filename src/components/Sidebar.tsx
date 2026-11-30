@@ -143,7 +143,6 @@ export const NavItem = styled.a<{ $isActive?: boolean }>`
 
   font: ${({ theme }) => theme.typography.bodyMedium.font};
   color: ${({ theme }) => theme.colors.text.secondary};
-  text-decoration: none;
 
   transition:
     color ${({ theme }) => theme.transitions.base},
