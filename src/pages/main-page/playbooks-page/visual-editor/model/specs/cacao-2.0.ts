@@ -9,26 +9,17 @@ import {
   IconRepeat,
 } from "@tabler/icons-react";
 
-import { VARIABLE_TYPES } from "@/cacaoResources";
+import {
+  AUTHENTICATION_TYPES,
+  TARGET_ADDRESS_REQUIRED_TYPES,
+  TARGET_TYPES,
+  VARIABLE_TYPES,
+} from "@/cacaoResources";
 import { ThemeVariant } from "@/components/utils";
 
 import type { CacaoSpec, Field, StepField } from "./types";
 
 export { VARIABLE_TYPES };
-
-// Open vocabulary from the spec. These are suggestions: other values are allowed.
-const AGENT_TARGET_TYPES = [
-  "group",
-  "individual",
-  "location",
-  "organization",
-  "sector",
-  "http-api",
-  "linux",
-  "net-address",
-  "security-category",
-  "ssh",
-];
 
 const variableEntry: Field[] = [
   {
@@ -87,14 +78,14 @@ const targetEntry: Field[] = [
     label: "Type",
     kind: "text",
     required: true,
-    vocabulary: AGENT_TARGET_TYPES,
+    vocabulary: TARGET_TYPES,
   },
   { key: "description", label: "Description", kind: "text" },
   {
     key: "address",
     label: "Address",
     kind: "address",
-    requiredForTypes: ["http-api", "linux", "net-address", "ssh"],
+    requiredForTypes: TARGET_ADDRESS_REQUIRED_TYPES,
   },
   {
     key: "authentication_info",
@@ -277,7 +268,7 @@ export const cacao20: CacaoSpec = {
           label: "Type",
           kind: "text",
           required: true,
-          vocabulary: ["http-basic", "oauth2", "private-key", "user-auth"],
+          vocabulary: AUTHENTICATION_TYPES,
         },
         { key: "description", label: "Description", kind: "text" },
         { key: "username", label: "Username", kind: "text" },

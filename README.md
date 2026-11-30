@@ -121,7 +121,7 @@ flowchart TB
 - `VITE_HTTPS_CERT_FILE` - Path to the TLS certificate used by Vite
 - `VITE_HTTPS_KEY_FILE` - Path to the TLS certificate key used by Vite
 - `VITE_VERIFY_SSL` - Set to `true` to verify the backend certificate when Vite proxies API requests
-- `VITE_MOCK_STORE_API` - Set to `true` for the Resources page's temporary secret and variable endpoints (see [Mock store API](#mock-store-api))
+- `VITE_MOCK_STORE_API` - Set to `true` for the temporary resource and mapping endpoints (see [Mock store API](#mock-store-api))
 - `DOCKER_HOST_PORT` - The port of the host machine that is mapped to the `VITE_SERVER_PORT` of the Vite dev server running in the container. This is only relevant when running the Development Container.
 - `HOST_PORT` - is the same of the `VITE_SERVER_PORT` if run locally or `DOCKER_HOST_PORT` if running the Development Container.
 
@@ -175,22 +175,23 @@ flowchart TB
 
 #### Mock store API
 
-The Resources page groups global variables and read-only secrets into two tabs.
-SOARCA does not serve this API yet. Set `VITE_MOCK_STORE_API=true` to let the
-development server answer these routes with in-memory seed data:
+The Resources page has tabs for stored variables, read-only secrets,
+authentication and targets. The current SOARCA backend does not yet serve
+these APIs. Set `VITE_MOCK_STORE_API=true` to let the development server answer
+these routes with in-memory seed data:
 
 - `/api/secret/...`: read-only metadata and version history. Secret values are never returned.
 - `/api/variable/...`: create, edit, delete and restore global variable versions.
+- `/api/cacao/authentication-info/...` and `/api/cacao/target/...`: manage versioned CACAO objects and their field mappings.
 - `/api/playbook/{id}/mapping` and `/api/playbook/{id}/resolve`: map external playbook variables to stored secrets and variables, and check whether a run can resolve them. The mock reads the playbook from SOARCA to know its external variables.
 
 All other `/api` requests still go to SOARCA. The flag also grants the
-`secret:read`, `variable:read`, `variable:write`, `mapping:read` and
-`mapping:write` permissions to signed-in users because SOARCA does not issue
-them yet. The flag defaults to off, and the mock is not served by preview or
-production builds. Data resets on server restart.
-
-The playbook mapping is a prototype. How global, external and step variables
-work together still needs planning.
+`secret:read`, `variable:read`, `variable:write`, `mapping:read`,
+`mapping:write`, `authentication-info:read`, `authentication-info:write`,
+`authentication-info:use`, `target:read`, `target:write` and `target:use`
+permissions to signed-in users because SOARCA does not issue them yet. The
+flag defaults to off, and the mock is not served by preview or production
+builds. Data resets on server restart.
 
 ### Enable sign-in
 

@@ -1,4 +1,8 @@
 import type {
+  CacaoFieldMapping,
+  CacaoResource,
+  CacaoResourceKind,
+  CacaoResourceObjects,
   MappingSource,
   NewStoredVariable,
   PlaybookMapping,
@@ -9,6 +13,7 @@ import type {
   StoredVariable,
   StoredVariableVersion,
 } from "@/types";
+import { mappingSources } from "./mappingSources";
 import {
   ApiError,
   deleteToApi,
@@ -93,3 +98,59 @@ export const deletePlaybookMapping = (playbookId: string) =>
 
 export const resolvePlaybook = (playbookId: string) =>
   fetchFromApi<PlaybookResolve>(`/api/playbook/${segment(playbookId)}/resolve`);
+
+const cacaoPath = (kind: CacaoResourceKind, id?: string) =>
+  `/api/cacao/${kind}/${id ? segment(id) : ""}`;
+
+export const getCacaoResources = <K extends CacaoResourceKind>(kind: K) =>
+  fetchFromApi<CacaoResource<K>[]>(cacaoPath(kind));
+
+export const getCacaoResource = <K extends CacaoResourceKind>(
+  kind: K,
+  id: string,
+) => fetchFromApi<CacaoResource<K>>(cacaoPath(kind, id));
+
+export const createCacaoResource = <K extends CacaoResourceKind>(
+  kind: K,
+  object: CacaoResourceObjects[K],
+) =>
+  mutationToApi<CacaoResource<K>>(HttpMutationMethod.POST, cacaoPath(kind), {
+    object,
+  });
+
+export const updateCacaoResource = <K extends CacaoResourceKind>(
+  kind: K,
+  id: string,
+  version: number,
+  object: CacaoResourceObjects[K],
+) =>
+  mutationToApi<CacaoResource<K>>(HttpMutationMethod.PUT, cacaoPath(kind, id), {
+    version,
+    object,
+  });
+
+export const deleteCacaoResource = (kind: CacaoResourceKind, id: string) =>
+  deleteToApi(cacaoPath(kind, id));
+
+const cacaoMappingPath = (kind: CacaoResourceKind, id: string) =>
+  `${cacaoPath(kind, id)}/mapping`;
+
+export const getCacaoFieldMapping = (kind: CacaoResourceKind, id: string) =>
+  fetchFromApi<CacaoFieldMapping>(cacaoMappingPath(kind, id)).catch(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    },
+  );
+
+export const saveCacaoFieldMapping = (
+  kind: CacaoResourceKind,
+  id: string,
+  version: number,
+  fields: Record<string, MappingSource>,
+) =>
+  mutationToApi<CacaoFieldMapping>(
+    HttpMutationMethod.PUT,
+    cacaoMappingPath(kind, id),
+    { version, fields: mappingSources(fields) },
+  );

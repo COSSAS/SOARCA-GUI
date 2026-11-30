@@ -1,9 +1,24 @@
+import {
+  authenticationFields,
+  CREDENTIAL_FIELDS,
+  sameJson,
+  targetFieldHasLiteral,
+  targetNeedsAddress,
+} from "../cacaoResources";
+
 import type {
+  AgentTarget,
+  AgentTargets,
+  AuthenticationInformation,
+  AuthenticationInformations,
+  CacaoFieldMapping,
+  CacaoResourceKind,
   MappingSource,
   PlaybookMapping,
   PlaybookMappingVersion,
   PlaybookResolve,
   ReferenceStatus,
+  ResolvedObject,
   SecretBackend,
   SecretMetadata,
   SecretVersion,
@@ -12,7 +27,7 @@ import type {
   Variables,
 } from "@/types";
 
-// In-memory stand-in for the secret, variable and mapping routes from the
+// In-memory stand-in for the secret, variable, CACAO and mapping routes from the
 // SOARCA design doc. The Vite dev server runs it (see vite.config.ts), so it
 // uses only plain JavaScript and can be tested without a server.
 
@@ -32,16 +47,25 @@ export interface MockRequest {
 export interface MockResponse {
   status: number;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
-/** Returns the playbook variables, or null when the playbook does not exist. */
+export type MockPlaybook = {
+  id: string;
+  playbook_variables?: Variables;
+  authentication_info_definitions?: AuthenticationInformations;
+  target_definitions?: AgentTargets;
+};
+
+/** Returns the playbook, or null when it does not exist. */
 export type PlaybookLoader = (
   id: string,
   authorization?: string,
-) => Promise<Variables | null>;
+) => Promise<MockPlaybook | null>;
 
 interface StoreOptions {
-  loadPlaybookVariables: PlaybookLoader;
+  loadPlaybook: PlaybookLoader;
+  loadPlaybooks: (authorization?: string) => Promise<MockPlaybook[]>;
   identity?: string;
   now?: () => string;
 }
@@ -61,6 +85,28 @@ interface MappingEntry {
   history: PlaybookMapping[];
 }
 
+type MockCacaoObject = Record<string, unknown> & {
+  id: string;
+  type: string;
+  name?: string;
+};
+
+type MockCacaoResource = {
+  version: number;
+  modified: string;
+  modified_by: string;
+  object: MockCacaoObject;
+};
+
+interface CacaoEntry {
+  current: MockCacaoResource;
+  history: MockCacaoResource[];
+  mapping?: {
+    current: CacaoFieldMapping;
+    history: CacaoFieldMapping[];
+  };
+}
+
 const BACKEND: SecretBackend = {
   type: "openbao",
   production: false,
@@ -70,9 +116,6 @@ const BACKEND: SecretBackend = {
   operations: ["list", "get"],
   kinds: ["password", "token", "url", "ssh-private-key", "generic"],
 };
-
-// Secret values arrive as text, so a secret cannot feed these types.
-const NON_TEXT_TYPES = new Set(["integer", "long", "bool"]);
 
 const ADMIN = "identity--8a3e0f52-1b7c-4d29-9e61-0c5d2f7a4b10";
 
@@ -90,6 +133,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** True for the paths this mock owns. Everything else belongs to SOARCA. */
 export const isStoreRoute = (path: string) =>
   /^\/(secret|variable)(\/|$)/.test(path) ||
+  /^\/cacao\/(authentication-info|target)(\/|$)/.test(path) ||
   /^\/playbook\/[^/]+\/(mapping|resolve)(\/|$)/.test(path);
 
 export function validateVariableValue(
@@ -315,18 +359,72 @@ function seedVariables(): VariableEntry[] {
 }
 
 export function createStoreApi({
-  loadPlaybookVariables,
+  loadPlaybook,
+  loadPlaybooks,
   identity = ADMIN,
   now = () => new Date().toISOString(),
 }: StoreOptions) {
   const secrets = new Map(seedSecrets().map((s) => [s.meta.name, s]));
   const variables = new Map(seedVariables().map((v) => [v.meta.name, v]));
   const mappings = new Map<string, MappingEntry>();
+  const resources: Record<CacaoResourceKind, Map<string, CacaoEntry>> = {
+    "authentication-info": new Map(),
+    target: new Map(),
+  };
 
-  const secretStatus = (
-    source: { secret: string; version?: number },
-    type: string,
-  ): { status: ReferenceStatus; version?: number } => {
+  const sampleAuth = "http-basic--5d2e9a71-2e78-4e16-9e00-a29b8ae01300";
+  const sampleTarget = "http-api--9c41e0b2-6af2-4403-8c11-bff974f62948";
+  const modified = "2026-05-10T08:00:00Z";
+  resources["authentication-info"].set(sampleAuth, {
+    current: {
+      version: 1,
+      modified,
+      modified_by: identity,
+      object: {
+        id: sampleAuth,
+        type: "http-basic",
+        name: "firewall-api",
+        description: "Firewall API account",
+        user_id: "",
+        password: "",
+      },
+    },
+    history: [],
+    mapping: {
+      current: {
+        version: 1,
+        modified,
+        modified_by: identity,
+        fields: {
+          user_id: { variable: "fw-api-user" },
+          password: { secret: "fw-api-password" },
+        },
+      },
+      history: [],
+    },
+  });
+  resources.target.set(sampleTarget, {
+    current: {
+      version: 1,
+      modified,
+      modified_by: identity,
+      object: {
+        id: sampleTarget,
+        type: "http-api",
+        name: "perimeter-firewall",
+        description: "Firewall management API",
+        address: { url: ["https://firewall.example.org/api"] },
+        port: "443",
+        authentication_info: sampleAuth,
+      },
+    },
+    history: [],
+  });
+
+  const secretStatus = (source: {
+    secret: string;
+    version?: number;
+  }): { status: ReferenceStatus; version?: number } => {
     const entry = secrets.get(source.secret);
     if (!entry) return { status: "missing" };
     if (entry.meta.kind === "invalid") return { status: "invalid" };
@@ -335,38 +433,44 @@ export function createStoreApi({
     if (!version) return { status: "missing" };
     if (version.destroyed) return { status: "destroyed", version: wanted };
     if (version.deleted) return { status: "deleted", version: wanted };
-    if (NON_TEXT_TYPES.has(type))
-      return { status: "type_mismatch", version: wanted };
     return { status: "ok", version: wanted };
   };
 
   const variableStatus = (
     source: { variable: string; version?: number },
-    type: string,
+    type?: string,
   ): { status: ReferenceStatus; version?: number } => {
     const entry = variables.get(source.variable);
     if (!entry) return { status: "missing" };
     const wanted = source.version ?? entry.meta.version;
     if (!entry.versions.some((v) => v.version === wanted))
       return { status: "missing" };
-    if (entry.meta.type !== type)
+    if (type !== undefined && entry.meta.type !== type)
       return { status: "type_mismatch", version: wanted };
     return { status: "ok", version: wanted };
   };
 
-  const resolveSource = (source: MappingSource, type: string) =>
-    "secret" in source
-      ? secretStatus(source, type)
-      : variableStatus(source, type);
+  const resolveSource = (source: MappingSource, type?: string) =>
+    "secret" in source ? secretStatus(source) : variableStatus(source, type);
 
-  const mappingsUsing = (variableName: string) =>
-    [...mappings.entries()]
+  const mappingsUsing = (variableName: string) => [
+    ...[...mappings.entries()]
       .filter(([, m]) =>
         Object.values(m.current.variables).some(
           (s) => "variable" in s && s.variable === variableName,
         ),
       )
-      .map(([playbookId]) => playbookId);
+      .map(([playbookId]) => playbookId),
+    ...Object.values(resources).flatMap((store) =>
+      [...store.entries()]
+        .filter(([, entry]) =>
+          Object.values(entry.mapping?.current.fields ?? {}).some(
+            (s) => "variable" in s && s.variable === variableName,
+          ),
+        )
+        .map(([id]) => id),
+    ),
+  ];
 
   const parseSource = (value: unknown): MappingSource | string => {
     if (!isRecord(value)) return "must be an object";
@@ -385,6 +489,268 @@ export function createStoreApi({
     return keys[0] === "secret"
       ? { secret: name, ...pinned }
       : { variable: name, ...pinned };
+  };
+
+  const validCacaoObject = (
+    req: MockRequest,
+    kind: CacaoResourceKind,
+    id?: string,
+    existing?: CacaoEntry,
+  ): { value: MockCacaoObject } | { failure: MockResponse } => {
+    const body = isRecord(req.body) ? req.body : {};
+    if (!isRecord(body.object))
+      return {
+        failure: error(422, req.path, "object must be a CACAO object."),
+      };
+    const object = body.object;
+    if (typeof object.type !== "string" || !object.type)
+      return { failure: error(422, req.path, "Type is required.") };
+    if (existing && object.type !== existing.current.object.type)
+      return {
+        failure: error(
+          422,
+          req.path,
+          "The type of a stored object cannot change.",
+        ),
+      };
+    if (kind === "target" && (typeof object.name !== "string" || !object.name))
+      return { failure: error(422, req.path, "Target name is required.") };
+    if (object.id !== undefined && typeof object.id !== "string")
+      return {
+        failure: error(422, req.path, "The object ID must be a string."),
+      };
+    if (id && object.id !== undefined && object.id !== id)
+      return { failure: error(422, req.path, "The object ID cannot change.") };
+    const objectId =
+      id ?? object.id ?? `${object.type}--${crypto.randomUUID()}`;
+    if (!objectId.startsWith(`${object.type}--`))
+      return {
+        failure: error(422, req.path, "The object ID must match its type."),
+      };
+    if (kind === "authentication-info") {
+      for (const key of CREDENTIAL_FIELDS) {
+        if (object[key] !== undefined && object[key] !== "")
+          return {
+            failure: error(
+              422,
+              req.path,
+              `Credential field ${key} must be empty.`,
+            ),
+          };
+      }
+    }
+    const result = { ...object, id: objectId, type: object.type };
+    if (
+      kind === "target" &&
+      Object.keys(existing?.mapping?.current.fields ?? {}).some((field) =>
+        targetFieldHasLiteral(result, field),
+      )
+    )
+      return {
+        failure: error(
+          422,
+          req.path,
+          "A field cannot have a value and a mapping.",
+        ),
+      };
+    return { value: result };
+  };
+
+  const mappingWithStatus = (
+    mapping: CacaoFieldMapping,
+  ): CacaoFieldMapping => ({
+    ...mapping,
+    fields: Object.fromEntries(
+      Object.entries(mapping.fields).map(([field, source]) => [
+        field,
+        { ...source, status: resolveSource(source).status },
+      ]),
+    ),
+  });
+
+  const putCacaoMapping = (
+    req: MockRequest,
+    kind: CacaoResourceKind,
+    entry: CacaoEntry,
+  ) => {
+    const body = isRecord(req.body) ? req.body : {};
+    if (!isRecord(body.fields))
+      return error(422, req.path, "fields must be an object.");
+    const expected = entry.mapping?.current.version ?? 0;
+    if ((body.version ?? 0) !== expected)
+      return error(
+        409,
+        req.path,
+        `Someone else changed this mapping. The current version is ${expected}.`,
+      );
+    const fields: Record<string, MappingSource> = {};
+    for (const [field, raw] of Object.entries(body.fields)) {
+      const allowed =
+        kind === "authentication-info"
+          ? authenticationFields(entry.current.object.type).some(
+              ({ key }) => key === field,
+            )
+          : field === "port" || /^address\.[^.]+$/.test(field);
+      if (!allowed)
+        return error(
+          422,
+          req.path,
+          `Field ${field} is not valid for this type.`,
+        );
+      if (
+        kind === "target" &&
+        targetFieldHasLiteral(entry.current.object, field)
+      )
+        return error(422, req.path, `Field ${field} already has a value.`);
+      const source = parseSource(raw);
+      if (typeof source === "string")
+        return error(422, req.path, `The source for ${field} ${source}.`);
+      fields[field] = source;
+    }
+    const next: CacaoFieldMapping = {
+      version: expected + 1,
+      modified: now(),
+      modified_by: identity,
+      fields,
+    };
+    entry.mapping = {
+      current: next,
+      history: entry.mapping
+        ? [...entry.mapping.history, entry.mapping.current].slice(
+            -(MAX_VERSIONS - 1),
+          )
+        : [],
+    };
+    return json(200, mappingWithStatus(next));
+  };
+
+  const handleCacao = async (
+    req: MockRequest,
+    kind: CacaoResourceKind,
+    parts: string[],
+  ): Promise<MockResponse | undefined> => {
+    const store = resources[kind];
+    if (parts.length === 0) {
+      if (req.method === "GET") {
+        const type = req.query.get("type");
+        return json(
+          200,
+          [...store.values()]
+            .map((entry) => entry.current)
+            .filter((entry) => !type || entry.object.type === type),
+        );
+      }
+      if (req.method !== "POST") return undefined;
+      const validated = validCacaoObject(req, kind);
+      if ("failure" in validated) return validated.failure;
+      const object = validated.value;
+      if (store.has(object.id))
+        return error(409, req.path, `Object '${object.id}' already exists.`);
+      const current: MockCacaoResource = {
+        version: 1,
+        modified: now(),
+        modified_by: identity,
+        object,
+      };
+      store.set(object.id, { current, history: [] });
+      return {
+        ...json(201, current),
+        headers: {
+          Location: `/cacao/${kind}/${encodeURIComponent(object.id)}`,
+        },
+      };
+    }
+
+    const [id, route, ...tail] = parts;
+    const entry = store.get(id);
+    if (!entry) return error(404, req.path, `Object '${id}' not found.`);
+    if (route === "versions" && tail.length === 0 && req.method === "GET")
+      return json(200, [...entry.history, entry.current]);
+    if (route === "mapping") {
+      if (tail.length === 1 && tail[0] === "versions" && req.method === "GET")
+        return json(
+          200,
+          entry.mapping
+            ? [
+                ...entry.mapping.history.map(mappingWithStatus),
+                { ...mappingWithStatus(entry.mapping.current), current: true },
+              ]
+            : [],
+        );
+      if (tail.length !== 0) return undefined;
+      if (req.method === "GET")
+        return entry.mapping
+          ? json(200, mappingWithStatus(entry.mapping.current))
+          : error(404, req.path, "This object has no mapping yet.");
+      if (req.method === "PUT") return putCacaoMapping(req, kind, entry);
+      return undefined;
+    }
+    if (route !== undefined) return undefined;
+    if (req.method === "GET") {
+      const wanted = req.query.get("version");
+      const version = wanted
+        ? [...entry.history, entry.current].find(
+            (item) => item.version === Number(wanted),
+          )
+        : entry.current;
+      return version
+        ? json(200, version)
+        : error(404, req.path, `Version ${wanted} is not retained.`);
+    }
+    if (req.method === "PUT") {
+      const body = isRecord(req.body) ? req.body : {};
+      if (body.version !== entry.current.version)
+        return error(
+          409,
+          req.path,
+          `Someone else changed this object. The current version is ${entry.current.version}.`,
+        );
+      const validated = validCacaoObject(req, kind, id, entry);
+      if ("failure" in validated) return validated.failure;
+      const object = validated.value;
+      entry.history = [...entry.history, entry.current].slice(
+        -(MAX_VERSIONS - 1),
+      );
+      entry.current = {
+        version: entry.current.version + 1,
+        modified: now(),
+        modified_by: identity,
+        object,
+      };
+      return json(200, entry.current);
+    }
+    if (req.method === "DELETE") {
+      if (req.query.get("force") !== "true") {
+        const playbooks = await loadPlaybooks(req.authorization);
+        const references = playbooks
+          .filter((playbook) =>
+            Object.hasOwn(
+              kind === "target"
+                ? (playbook.target_definitions ?? {})
+                : (playbook.authentication_info_definitions ?? {}),
+              id,
+            ),
+          )
+          .map((playbook) => playbook.id);
+        if (kind === "authentication-info")
+          references.push(
+            ...[...resources.target.values()]
+              .filter(
+                (target) => target.current.object.authentication_info === id,
+              )
+              .map((target) => target.current.object.id),
+          );
+        if (references.length)
+          return error(
+            409,
+            req.path,
+            `This object is still referenced by: ${references.join(", ")}.`,
+          );
+      }
+      store.delete(id);
+      return json(204);
+    }
+    return undefined;
   };
 
   const handleSecrets = (req: MockRequest, parts: string[]) => {
@@ -413,12 +779,19 @@ export function createStoreApi({
   // Mappings that pin a version keep it, beyond the newest MAX_VERSIONS.
   const pinnedVersions = (variableName: string) =>
     new Set(
-      [...mappings.values()].flatMap((m) =>
-        Object.values(m.current.variables).flatMap((s) =>
-          "variable" in s && s.variable === variableName && s.version
-            ? [s.version]
-            : [],
+      [
+        ...[...mappings.values()].flatMap((m) =>
+          Object.values(m.current.variables),
         ),
+        ...Object.values(resources).flatMap((store) =>
+          [...store.values()].flatMap((entry) =>
+            Object.values(entry.mapping?.current.fields ?? {}),
+          ),
+        ),
+      ].flatMap((s) =>
+        "variable" in s && s.variable === variableName && s.version
+          ? [s.version]
+          : [],
       ),
     );
 
@@ -562,12 +935,10 @@ export function createStoreApi({
     const body = isRecord(req.body) ? req.body : {};
     if (!isRecord(body.variables))
       return error(422, req.path, "variables must be an object.");
-    const playbookVariables = await loadPlaybookVariables(
-      playbookId,
-      req.authorization,
-    );
-    if (!playbookVariables)
+    const playbook = await loadPlaybook(playbookId, req.authorization);
+    if (!playbook)
       return error(404, req.path, `Playbook '${playbookId}' not found.`);
+    const playbookVariables = playbook.playbook_variables ?? {};
     // Checked after the playbook loads, so a write made meanwhile is not lost.
     const entry = mappings.get(playbookId);
     const expected = entry?.current.version ?? 0;
@@ -643,12 +1014,10 @@ export function createStoreApi({
     req: MockRequest,
     playbookId: string,
   ): Promise<MockResponse> => {
-    const playbookVariables = await loadPlaybookVariables(
-      playbookId,
-      req.authorization,
-    );
-    if (!playbookVariables)
+    const playbook = await loadPlaybook(playbookId, req.authorization);
+    if (!playbook)
       return error(404, req.path, `Playbook '${playbookId}' not found.`);
+    const playbookVariables = playbook.playbook_variables ?? {};
     const mapped = mappings.get(playbookId)?.current.variables ?? {};
     const resolved = Object.entries(mapped).map(([ref, source]) => {
       const variable = playbookVariables[ref];
@@ -661,10 +1030,97 @@ export function createStoreApi({
     const unmapped = Object.entries(playbookVariables)
       .filter(([ref, v]) => v.external === true && !(ref in mapped))
       .map(([ref]) => ref);
+    const resolveObject = (
+      kind: CacaoResourceKind,
+      ref: string,
+      copy: AuthenticationInformation | AgentTarget,
+    ): ResolvedObject | undefined => {
+      const entry = resources[kind].get(ref);
+      if (!entry) return undefined;
+      const object = entry.current.object;
+      const fieldMappings = entry.mapping?.current.fields ?? {};
+      const fields = Object.entries(fieldMappings).map(([field, source]) => ({
+        field,
+        source,
+        ...resolveSource(source),
+      }));
+      const missing: string[] = [];
+      if (kind === "authentication-info") {
+        for (const { key } of authenticationFields(object.type))
+          if (!fieldMappings[key]) missing.push(`${ref}.${key}`);
+      } else {
+        const address = isRecord(object.address) ? object.address : {};
+        for (const key of Object.keys(address)) {
+          const field = `address.${key}`;
+          if (!targetFieldHasLiteral(object, field) && !fieldMappings[field])
+            missing.push(`${ref}.${field}`);
+        }
+        if (
+          targetNeedsAddress(object.type) &&
+          !Object.keys(address).some(
+            (key) =>
+              targetFieldHasLiteral(object, `address.${key}`) ||
+              !!fieldMappings[`address.${key}`],
+          ) &&
+          !missing.some((field) => field.startsWith(`${ref}.address.`))
+        )
+          missing.push(`${ref}.address`);
+        if (object.port === "" && !fieldMappings.port)
+          missing.push(`${ref}.port`);
+        if (
+          typeof object.authentication_info === "string" &&
+          resources["authentication-info"].has(object.authentication_info) &&
+          !playbook.authentication_info_definitions?.[
+            object.authentication_info
+          ]
+        )
+          missing.push(`${ref}.authentication_info`);
+      }
+      unmapped.push(...missing);
+      const warnings: NonNullable<ResolvedObject["warnings"]> =
+        cacaoDriftFields(kind, copy, object, fieldMappings).map((field) => ({
+          code: "drift",
+          field,
+        }));
+      return {
+        ref,
+        name: typeof object.name === "string" ? object.name : ref,
+        version: entry.current.version,
+        status:
+          copy.type !== object.type
+            ? "type_mismatch"
+            : missing.length
+              ? "incomplete"
+              : "ok",
+        ...(warnings.length ? { warnings } : {}),
+        fields,
+      };
+    };
+    const authenticationInfo = Object.entries(
+      playbook.authentication_info_definitions ?? {},
+    ).flatMap(([ref, copy]) => {
+      const result = resolveObject("authentication-info", ref, copy);
+      return result ? [result] : [];
+    });
+    const targets = Object.entries(playbook.target_definitions ?? {}).flatMap(
+      ([ref, copy]) => {
+        const result = resolveObject("target", ref, copy);
+        return result ? [result] : [];
+      },
+    );
     const result: PlaybookResolve = {
       playbook_id: playbookId,
-      ready: resolved.every((v) => v.status === "ok") && unmapped.length === 0,
+      ready:
+        resolved.every((v) => v.status === "ok") &&
+        [...authenticationInfo, ...targets].every(
+          (object) =>
+            object.status === "ok" &&
+            object.fields.every((field) => field.status === "ok"),
+        ) &&
+        unmapped.length === 0,
       variables: resolved,
+      authentication_info: authenticationInfo,
+      targets,
       unmapped,
     };
     return json(200, result);
@@ -677,6 +1133,11 @@ export function createStoreApi({
     const [group, ...rest] = parts;
     if (group === "secret") return handleSecrets(req, rest);
     if (group === "variable") return handleVariables(req, rest);
+    if (
+      group === "cacao" &&
+      (rest[0] === "authentication-info" || rest[0] === "target")
+    )
+      return handleCacao(req, rest[0], rest.slice(1));
     if (group === "playbook" && rest.length >= 2) {
       const [playbookId, route, ...tail] = rest;
       if (route === "mapping") return handleMapping(req, playbookId, tail);
@@ -691,3 +1152,48 @@ export function createStoreApi({
 
   return { handle, forgetPlaybook };
 }
+
+/** Fields where a playbook's copy differs from the stored object, ignoring mapped fields. */
+const cacaoDriftFields = (
+  kind: "authentication-info" | "target",
+  copy: unknown,
+  stored: unknown,
+  mappings: Record<string, unknown>,
+) => {
+  if (!isRecord(copy) || !isRecord(stored)) return [];
+  const drift = ["name", "description"].filter(
+    (field) => (copy[field] ?? "") !== (stored[field] ?? ""),
+  );
+  if (kind !== "target") return drift;
+  const oldAddress = isRecord(copy.address) ? copy.address : {};
+  const newAddress = isRecord(stored.address) ? stored.address : {};
+  for (const type of new Set([
+    ...Object.keys(oldAddress),
+    ...Object.keys(newAddress),
+  ])) {
+    const field = `address.${type}`;
+    if (
+      !Object.hasOwn(mappings, field) &&
+      !sameJson(oldAddress[type] ?? [], newAddress[type] ?? [])
+    )
+      drift.push(field);
+  }
+  if (
+    !Object.hasOwn(mappings, "port") &&
+    (copy.port ?? "") !== (stored.port ?? "")
+  )
+    drift.push("port");
+  const compared = new Set([
+    "id",
+    "type",
+    "name",
+    "description",
+    "address",
+    "port",
+  ]);
+  for (const field of new Set([...Object.keys(copy), ...Object.keys(stored)])) {
+    if (!compared.has(field) && !sameJson(copy[field], stored[field]))
+      drift.push(field);
+  }
+  return drift;
+};

@@ -22,6 +22,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly details: ErrorResponse,
+    public readonly responseBody?: unknown,
   ) {
     super(details.message);
     this.name = "ApiError";
@@ -81,17 +82,21 @@ export async function requestFromApi<T>(
     redirectToLogin("expired");
   }
   const details = (typeof body === "object" && body) || {};
-  let message = "The request could not be completed. Please try again.";
-  if (res.status >= 500) {
-    message = "SOARCA could not complete the request. Please try again later.";
-  } else if ("message" in details && typeof details.message === "string") {
-    message = details.message;
-  }
-  throw new ApiError(res.status, {
-    "original-call": url,
-    status: res.status,
-    message: statusMessages[res.status] || message,
-  });
+  const serverMessage =
+    "message" in details && typeof details.message === "string"
+      ? details.message
+      : undefined;
+  const message =
+    res.status >= 500
+      ? "SOARCA could not complete the request. Please try again later."
+      : statusMessages[res.status] ||
+        serverMessage ||
+        "The request could not be completed. Please try again.";
+  throw new ApiError(
+    res.status,
+    { "original-call": url, status: res.status, message },
+    body,
+  );
 }
 
 export function fetchFromApi<T>(url: string): Promise<T> {

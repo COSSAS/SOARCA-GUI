@@ -1,6 +1,7 @@
 // Secret, variable and mapping API. SOARCA does not serve these yet; in
 // development the Vite mock in src/mock answers them (VITE_MOCK_STORE_API=true).
 
+import type { AgentTarget, AuthenticationInformation } from "./cacao";
 import type { ISODateString } from "./common";
 
 /** `identity--<uuid>` of the user who made a change. */
@@ -85,6 +86,27 @@ export type MappingSource =
   | { secret: string; version?: number }
   | { variable: string; version?: number };
 
+export type CacaoResourceKind = "authentication-info" | "target";
+
+export type CacaoResourceObjects = {
+  "authentication-info": AuthenticationInformation;
+  target: AgentTarget;
+};
+
+export type CacaoResource<K extends CacaoResourceKind = CacaoResourceKind> = {
+  version: number;
+  modified: ISODateString;
+  modified_by: IdentityRef;
+  object: CacaoResourceObjects[K] & { id: string };
+};
+
+export type CacaoFieldMapping = {
+  version: number;
+  modified: ISODateString;
+  modified_by: IdentityRef;
+  fields: Record<string, MappingSource & { status?: ReferenceStatus }>;
+};
+
 export type PlaybookMapping = {
   /** Keyed by the playbook variable, for example `__jira_token__`. */
   variables: Record<string, MappingSource>;
@@ -133,9 +155,7 @@ export type PlaybookResolve = {
   /** False when any entry is not ok or `unmapped` is not empty. */
   ready: boolean;
   variables: ResolvedVariable[];
-  /** Not sent by the mock yet. */
   authentication_info?: ResolvedObject[];
-  /** Not sent by the mock yet. */
   targets?: ResolvedObject[];
   /**
    * External playbook variables and empty credential fields that nothing
