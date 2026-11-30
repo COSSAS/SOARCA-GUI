@@ -1,4 +1,4 @@
-import { QueryObserverResult, useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import {
   IconArrowLeft,
   IconInfoCircle,
@@ -14,6 +14,7 @@ import {
   CardContainer,
   CardHeader,
   CardTitle,
+  CenteredCardContent,
   DetailsGrid,
   DetailsItem,
   DetailsValue,
@@ -21,8 +22,9 @@ import {
   FormLabel,
   Icon,
   Link,
+  QueryError,
   Spacer,
-  QueryState,
+  Spinner,
   Tabs,
   TabsProvider,
   Text,
@@ -59,7 +61,6 @@ export const ExecutionDetailPage: React.FC = () => {
     retry: false,
     refetchInterval: ({ state: { data } }) =>
       data?.status === SoarcaApiPlaybookExecutionStatus.ONGOING ? 1000 : false,
-    refetchIntervalInBackground: true,
   });
 
   const { data: report, refetch } = query;
@@ -67,6 +68,16 @@ export const ExecutionDetailPage: React.FC = () => {
   const status = getPlaybookStatusFromSoarcaStatus(report?.status);
 
   const renderBody = () => {
+    if (query.isLoading)
+      return (
+        <CenteredCardContent>
+          <Spinner $size={ThemeSize.Medium} />
+        </CenteredCardContent>
+      );
+    if (query.isLoadingError)
+      return (
+        <QueryError query={query} fallback="Could not load execution report" />
+      );
     if (!report) return <Text>No report data found for this execution.</Text>;
 
     return (
@@ -156,14 +167,7 @@ export const ExecutionDetailPage: React.FC = () => {
         <CardHeader>
           <CardTitle>{report?.name ?? "Execution report"}</CardTitle>
         </CardHeader>
-        <CardBody>
-          <QueryState
-            query={query}
-            errorMessage="Could not load execution report"
-          >
-            {renderBody()}
-          </QueryState>
-        </CardBody>
+        <CardBody>{renderBody()}</CardBody>
       </CardContainer>
     </Spacer>
   );

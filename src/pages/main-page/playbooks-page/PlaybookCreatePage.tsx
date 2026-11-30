@@ -1,9 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconArrowLeft, IconFileCode, IconUpload } from "@tabler/icons-react";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router";
 
+import { playbookQueries } from "@/api/playbookQueries";
 import { createPlaybook } from "@/api/playbooks";
 import { formatErrorForToast } from "@/api/utils";
 import {
@@ -30,6 +31,7 @@ type CreationMethod = "upload" | "editor";
 
 export const PlaybookCreatePage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [method, setMethod] = useState<CreationMethod>("upload");
   const [jsonContent, setJsonContent] = useState<string>("");
   const [fileName, setFileName] = useState<string>("");
@@ -39,6 +41,9 @@ export const PlaybookCreatePage: React.FC = () => {
     mutationFn: (playbook: Playbook) => createPlaybook(playbook),
     onSuccess: () => {
       toast.success("Playbook created successfully!");
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.list().queryKey,
+      });
       navigate(PATHS.PLAYBOOKS.BASE);
     },
     onError: (err: Error) => {

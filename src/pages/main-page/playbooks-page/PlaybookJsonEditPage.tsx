@@ -6,7 +6,7 @@ import { useNavigate, useParams } from "react-router";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { updatePlaybook } from "@/api/playbooks";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
+import { formatErrorForToast } from "@/api/utils";
 import {
   Button,
   CardBody,
@@ -16,6 +16,7 @@ import {
   CenteredCardContent,
   Icon,
   Link,
+  QueryError,
   Spacer,
   Spinner,
   Text,
@@ -37,12 +38,12 @@ export const PlaybookJsonEditPage: React.FC = () => {
   const [jsonContent, setJsonContent] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
 
-  const {
-    data: playbook,
-    isLoading,
-    isError,
-    error: queryError,
-  } = useQuery(playbookQueries.detail(playbookId));
+  const query = useQuery({
+    ...playbookQueries.detail(playbookId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const playbook = query.data;
 
   const updateMutation = useMutation({
     mutationFn: (data: Playbook) => updatePlaybook(playbookId, data),
@@ -99,17 +100,14 @@ export const PlaybookJsonEditPage: React.FC = () => {
           <CardTitle>Edit playbook JSON: {playbook?.name ?? "..."}</CardTitle>
         </CardHeader>
         <CardBody>
-          {isLoading ? (
+          {query.isLoading ? (
             <CenteredCardContent>
               <Spinner $size={ThemeSize.Medium} />
             </CenteredCardContent>
-          ) : isError || !playbook ? (
-            <Text>
-              {isError
-                ? getErrorFromApiResponse(queryError)?.message ||
-                  "Could not load playbook"
-                : "Playbook not found"}
-            </Text>
+          ) : query.isLoadingError ? (
+            <QueryError query={query} fallback="Could not load playbook" />
+          ) : !playbook ? (
+            <Text>Playbook not found</Text>
           ) : (
             <>
               <Text>

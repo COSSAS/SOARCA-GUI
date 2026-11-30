@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   IconArrowLeft,
   IconBraces,
@@ -14,7 +14,7 @@ import { useNavigate, useParams } from "react-router";
 import { playbookQueries } from "@/api/playbookQueries";
 import { deletePlaybook } from "@/api/playbooks";
 import { triggerPlaybookById } from "@/api/trigger";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
+import { formatErrorForToast } from "@/api/utils";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
 import {
@@ -28,6 +28,7 @@ import {
   ExportButton,
   Icon,
   Link,
+  QueryError,
   Spacer,
   Spinner,
   Text,
@@ -55,11 +56,10 @@ const loading = (
 
 export const PlaybookDetailPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { playbookId = "" } = useParams();
 
-  const { data, isLoading, isError, error } = useQuery(
-    playbookQueries.detail(playbookId),
-  );
+  const query = useQuery(playbookQueries.detail(playbookId));
 
   const [openRunConfirm, setOpenRunConfirm] = useState(false);
   const [openRunModal, setOpenRunModal] = useState(false);
@@ -91,21 +91,27 @@ export const PlaybookDetailPage: React.FC = () => {
     onSuccess: () => {
       toast.success("Playbook deleted");
       navigate(PATHS.PLAYBOOKS.BASE);
+      queryClient.removeQueries({
+        queryKey: playbookQueries.detail(playbookId).queryKey,
+        exact: true,
+      });
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.list().queryKey,
+      });
     },
     onError: (err: Error) => {
       toast.error(formatErrorForToast(err, "Failed to delete playbook"));
     },
   });
 
-  const playbook: Playbook | undefined = data;
+  const playbook: Playbook | undefined = query.data;
   const hasExternalVars = Object.values(
     playbook?.playbook_variables ?? {},
   ).some((v) => v.external === true);
-  const parsedError = getErrorFromApiResponse(error);
 
-  if (isLoading) return loading;
+  if (query.isLoading) return loading;
 
-  if (isError || !playbook) {
+  if (query.isLoadingError || !playbook) {
     return (
       <Spacer $direction="vertical" $gap="lg" $align="start">
         <Link $to={PATHS.PLAYBOOKS.BASE}>
@@ -117,11 +123,11 @@ export const PlaybookDetailPage: React.FC = () => {
             <CardTitle>Playbook</CardTitle>
           </CardHeader>
           <CardBody>
-            <Text>
-              {isError
-                ? parsedError?.message || "Could not load playbook"
-                : "Playbook not found"}
-            </Text>
+            {query.isLoadingError ? (
+              <QueryError query={query} fallback="Could not load playbook" />
+            ) : (
+              <Text>Playbook not found</Text>
+            )}
           </CardBody>
         </CardContainer>
       </Spacer>

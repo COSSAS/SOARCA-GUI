@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { playbookQueries } from "@/api/playbookQueries";
 import {
   IconBraces,
   IconDotsVertical,
@@ -13,6 +12,7 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router";
 import styled from "styled-components";
 
+import { playbookQueries } from "@/api/playbookQueries";
 import { deletePlaybook } from "@/api/playbooks";
 import { triggerPlaybookById } from "@/api/trigger";
 import { formatErrorForToast } from "@/api/utils";

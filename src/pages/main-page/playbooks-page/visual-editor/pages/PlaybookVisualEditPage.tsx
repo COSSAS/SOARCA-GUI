@@ -4,8 +4,14 @@ import { useNavigate, useParams } from "react-router";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { updatePlaybook } from "@/api/playbooks";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
-import { CenteredCardContent, Spinner, Text, ThemeSize } from "@/components";
+import { formatErrorForToast } from "@/api/utils";
+import {
+  CenteredCardContent,
+  QueryError,
+  Spinner,
+  Text,
+  ThemeSize,
+} from "@/components";
 import type { Playbook } from "@/types";
 import { PATHS } from "@/utils";
 
@@ -19,12 +25,12 @@ export const PlaybookVisualEditPage: React.FC = () => {
   const { playbookId = "" } = useParams();
   const detailPath = PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId);
 
-  const {
-    data: playbook,
-    isLoading,
-    isError,
-    error,
-  } = useQuery(playbookQueries.detail(playbookId));
+  const query = useQuery({
+    ...playbookQueries.detail(playbookId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const playbook = query.data;
 
   const updateMutation = useMutation({
     mutationFn: (data: Playbook) => updatePlaybook(playbookId, data),
@@ -49,21 +55,17 @@ export const PlaybookVisualEditPage: React.FC = () => {
       },
     });
 
-  if (isLoading)
+  if (query.isLoading)
     return (
       <CenteredCardContent>
         <Spinner $size={ThemeSize.Medium} />
       </CenteredCardContent>
     );
 
-  if (isError || !playbook)
-    return (
-      <Text>
-        {isError
-          ? getErrorFromApiResponse(error)?.message || "Could not load playbook"
-          : "Playbook not found"}
-      </Text>
-    );
+  if (query.isLoadingError)
+    return <QueryError query={query} fallback="Could not load playbook" />;
+
+  if (!playbook) return <Text>Playbook not found</Text>;
 
   const spec = getSpec(playbook.spec_version);
   if (!spec) return <UnsupportedSpec version={playbook.spec_version} />;

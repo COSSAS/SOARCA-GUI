@@ -28,10 +28,16 @@ export class ApiError extends Error {
 }
 
 export function shouldRetryApiRequest(failures: number, error: unknown) {
-  return (
-    !(error instanceof ApiError && [401, 403].includes(error.status)) &&
-    failures < 3
-  );
+  if (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 429
+  ) {
+    return false;
+  }
+  return failures < 3;
 }
 
 export async function requestFromApi<T>(
