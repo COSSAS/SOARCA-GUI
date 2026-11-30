@@ -2,54 +2,19 @@ import styled, { css } from "styled-components";
 
 import { ScrollArea } from "@/components";
 
-import { PANEL_WIDTH, panelWidth, type Side } from "./panelWidth";
+type Side = "left" | "right";
 
+// Side panels grow with wide screens, within these limits.
+const PANEL_WIDTH = "clamp(24rem, 26vw, 36rem)";
+const COLLAPSED_PANEL_WIDTH = "2.5rem";
 const PANEL_BORDERS_WIDTH = "2px";
+
+export const panelWidth = (collapsed: boolean) =>
+  collapsed ? COLLAPSED_PANEL_WIDTH : PANEL_WIDTH;
 
 const fadeWhenCollapsed = css<{ $collapsed: boolean }>`
   opacity: ${({ $collapsed }) => ($collapsed ? 0 : 1)};
   transition: opacity ${({ theme }) => theme.transitions.base};
-`;
-
-export const EditorScroll = styled(ScrollArea)`
-  flex: 1;
-`;
-
-// Fills MainArea directly so panels scroll independently inside the viewport.
-export const EditorLayout = styled.div<{
-  $leftCollapsed: boolean;
-  $rightCollapsed: boolean;
-}>`
-  display: grid;
-  grid-template-columns:
-    ${({ $leftCollapsed }) => panelWidth("left", $leftCollapsed)}
-    minmax(15rem, 1fr)
-    ${({ $rightCollapsed }) => panelWidth("right", $rightCollapsed)};
-  grid-template-rows: auto minmax(0, 1fr);
-  flex: 1;
-  gap: ${({ theme }) => theme.spacing.lg};
-
-  min-height: 0;
-  padding: ${({ theme }) => theme.spacing.lg};
-
-  transition: grid-template-columns ${({ theme }) => theme.transitions.base};
-`;
-
-export const EditorFallback = styled.div`
-  padding: ${({ theme }) => theme.spacing.lg};
-`;
-
-export const Toolbar = styled.div`
-  display: flex;
-  grid-column: 1 / -1;
-  gap: ${({ theme }) => theme.spacing.md};
-  align-items: center;
-`;
-
-export const ToolbarTitle = styled.h2`
-  flex: 1;
-  font: ${({ theme }) => theme.typography.h2.font};
-  color: ${({ theme }) => theme.colors.text.primary};
 `;
 
 // The edge facing the canvas turns primary while collapsed.
@@ -112,6 +77,28 @@ export const SidePanelTitle = styled.h3`
   white-space: nowrap;
 `;
 
+/** A step name with its type next to it, on the same baseline. */
+export const StepTitleText = styled.span`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
+  align-items: baseline;
+
+  min-width: 0;
+  /* Keeps the type clear of the header buttons when the name is cut off. */
+  padding-inline-end: ${({ theme }) => theme.spacing.md};
+
+  & > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+`;
+
+export const StepTitleType = styled.span`
+  flex-shrink: 0;
+  font: ${({ theme }) => theme.typography.caption.font};
+  color: ${({ theme }) => theme.colors.text.tertiary};
+`;
+
 export const SidePanelToggle = styled.button`
   display: flex;
   flex-shrink: 0;
@@ -135,19 +122,11 @@ export const SidePanelToggle = styled.button`
 `;
 
 // Fixed width so the content does not reflow while the panel animates.
-// A wide panel has the width of the right panel on either side.
-type SidePanelContentProps = {
-  $side: Side;
-  $wide?: boolean;
-  $collapsed: boolean;
-};
+type SidePanelContentProps = { $collapsed: boolean };
 
 const sidePanelContent = css<SidePanelContentProps>`
   flex: 1;
-  width: calc(
-    ${({ $side, $wide }) => PANEL_WIDTH[$wide ? "right" : $side]} -
-      ${PANEL_BORDERS_WIDTH}
-  );
+  width: calc(${PANEL_WIDTH} - ${PANEL_BORDERS_WIDTH});
 
   ${fadeWhenCollapsed}
 `;

@@ -1,7 +1,7 @@
 import type { TablerIcon } from "@tabler/icons-react";
 import type { ThemeVariant } from "@/components/utils";
 import type { Theme } from "@/theme/theme";
-import type { Playbook, Step } from "@/types";
+import type { CacaoResourceKind, Playbook, Step } from "@/types";
 
 /** A theme variant, or one of the extra hues in `theme.colors.hues`. */
 export type StepColor = ThemeVariant | keyof Theme["colors"]["hues"];
@@ -57,22 +57,35 @@ export type Field = {
   key: string;
   label: string;
   kind: FieldKind;
+  section?: string;
   required?: boolean;
   /** Required only when the `type` of the same entry is one of these. */
   requiredForTypes?: string[];
+  /** Not required when this other field of the same entry is set, e.g. `command_b64`. */
+  requiredUnless?: string;
   /** Shown only when the `type` of the same entry is one of these. */
   forTypes?: string[];
   /** Limits of a `number` field. */
   min?: number;
   max?: number;
+  /** Shown and edited in the code font, e.g. a command. */
+  code?: boolean;
+  /** Shown as a badge while it is not edited, e.g. a type. */
+  badge?: boolean;
   /** Suggested values of an open vocabulary. Other values are allowed. */
   vocabulary?: string[];
   /** Where the options come from. Only these options can be picked. */
   source?: ReferenceSource;
-  /** Fields of one entry for `entries` and `items`. Other entry fields are edited in the advanced tab. */
+  /** Fields of one entry for `entries` and `items`. Other entry fields use a JSON editor. */
   entry?: Field[];
   /** Name of one entry in buttons and titles, e.g. "agent". */
   itemLabel?: string;
+  /** Entry field that names an entry without a `name`, e.g. a command's text. */
+  titleKey?: string;
+  /** Entries can also come from stored CACAO objects of this kind. */
+  stored?: CacaoResourceKind;
+  /** Entries with this flag set are listed elsewhere, e.g. external variables. */
+  hiddenFlag?: string;
   /** How "Add" builds a new entry. `id` is only used by `entries`, to turn the typed name into a key. */
   newEntry?: {
     id?: "variable" | "typed-id";
@@ -81,12 +94,17 @@ export type Field = {
 };
 
 export const STEP_TABS = [
-  "details",
-  "execution",
+  "overview",
   "variables",
+  "resources",
   "advanced",
 ] as const;
-export const PLAYBOOK_TABS = ["metadata", "resources", "advanced"] as const;
+export const PLAYBOOK_TABS = [
+  "overview",
+  "variables",
+  "resources",
+  "advanced",
+] as const;
 export type StepTab = (typeof STEP_TABS)[number];
 export type PlaybookTab = (typeof PLAYBOOK_TABS)[number];
 export type PanelTab = StepTab | PlaybookTab;

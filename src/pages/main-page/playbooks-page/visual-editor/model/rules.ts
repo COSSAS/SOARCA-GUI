@@ -111,11 +111,55 @@ type Context = { playbook: Playbook; step?: Step };
 
 const PLAYBOOK_SOURCES: ReferenceSource[] = ["agents", "targets", "auth"];
 
-/** Whether the field is required, also by the `type` of the entry it is in. */
-export const isRequired = (field: Field, entryType: unknown): boolean =>
-  !!field.required ||
-  (typeof entryType === "string" &&
-    !!field.requiredForTypes?.includes(entryType));
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const getMappedStepIssues = (
+  step: Step,
+  mappedVariables: ReadonlySet<string>,
+): Issue[] => {
+  const issues: Issue[] = [];
+  for (const ref of step.out_args ?? [])
+    if (mappedVariables.has(ref))
+      issues.push({
+        field: "out_args",
+        tab: "variables",
+        message: `${ref} is mapped and cannot be written by this step`,
+        blocking: false,
+      });
+  for (const ref of Object.keys(step.step_variables ?? {}))
+    if (mappedVariables.has(ref))
+      issues.push({
+        field: `step_variables.${ref}.type`,
+        tab: "variables",
+        message: `${ref} is mapped but this step defines a variable with the same name`,
+        blocking: false,
+      });
+  for (const extension of Object.values(step.step_extensions ?? {}))
+    if (
+      isRecord(extension) &&
+      extension.type === "soarca-assignment" &&
+      typeof extension.variable === "string" &&
+      mappedVariables.has(extension.variable)
+    )
+      issues.push({
+        message: `${extension.variable} is mapped and this step assigns to it`,
+        tab: "advanced",
+        blocking: false,
+      });
+  return issues;
+};
+
+/** Whether the field is required, also by the `type` and other fields of the entry it is in. */
+export const isRequired = (
+  field: Field,
+  entryType: unknown,
+  entry?: Record<string, unknown>,
+): boolean =>
+  !(field.requiredUnless && entry?.[field.requiredUnless]) &&
+  (!!field.required ||
+    (typeof entryType === "string" &&
+      !!field.requiredForTypes?.includes(entryType)));
 
 /** An undefined agent, target or authentication blocks. A value SOARCA cannot run only warns. */
 const getReferenceIssue = (
@@ -154,12 +198,20 @@ const getFieldIssues = (
     { field: at, tab, message, blocking },
   ];
 
-  // A command can be given base64 encoded instead.
-  const hasAlternative = field.key === "command" && !!value.command_b64;
+  const emptyAddress =
+    field.kind === "address" &&
+    fieldValue !== null &&
+    typeof fieldValue === "object" &&
+    !Array.isArray(fieldValue) &&
+    !Object.values(fieldValue).some(
+      (addresses) =>
+        Array.isArray(addresses) &&
+        typeof addresses[0] === "string" &&
+        addresses[0].trim(),
+    );
   if (
-    isRequired(field, value.type) &&
-    isEmptyValue(fieldValue) &&
-    !hasAlternative
+    isRequired(field, value.type, value) &&
+    (isEmptyValue(fieldValue) || emptyAddress)
   )
     return issue(`${field.label} is required`);
 
@@ -239,6 +291,7 @@ const getStepIssues = (
   context: Context & { step: Step },
   spec: CacaoSpec,
   inLoop: boolean,
+  mappedVariables: ReadonlySet<string>,
 ): Issue[] => {
   const { step } = context;
   const definition = spec.stepTypes[step.type];
@@ -269,6 +322,7 @@ const getStepIssues = (
           },
         ]
       : [];
+  const mappedWrites = getMappedStepIssues(step, mappedVariables);
 
   return [
     ...(isStepTypeSupported(step.type)
@@ -281,6 +335,7 @@ const getStepIssues = (
         ]),
     ...fieldIssues,
     ...conditionIssues,
+    ...mappedWrites,
     ...getLinkIssues(stepId, step, definition),
     ...(inLoop
       ? [
@@ -309,12 +364,13 @@ const getPlaybookIssues = (playbook: Playbook, spec: CacaoSpec): Issue[] => {
 /** Owner id of playbook issues and JSON drafts. Steps use their step id. */
 export const PLAYBOOK_OWNER = "playbook";
 
-type OwnedIssue = Issue & { ownerId: string };
+export type OwnedIssue = Issue & { ownerId: string };
 
 /** Issues of the playbook and of every step. */
 export const getAllIssues = (
   playbook: Playbook,
   spec: CacaoSpec,
+  mappedVariables: ReadonlySet<string> = new Set(),
 ): OwnedIssue[] => {
   const loopSteps = findLoopSteps(playbook, spec);
   return [
@@ -328,6 +384,7 @@ export const getAllIssues = (
         { playbook, step },
         spec,
         loopSteps.has(ownerId),
+        mappedVariables,
       ).map((issue) => ({ ...issue, ownerId })),
     ),
   ];

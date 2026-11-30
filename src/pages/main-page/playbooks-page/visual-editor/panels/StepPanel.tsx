@@ -1,31 +1,49 @@
-import { useState } from "react";
+import { IconInfoCircle } from "@tabler/icons-react";
+import { useId, useState } from "react";
 
-import { FormGroup, Input, ThemeSize } from "@/components";
+import {
+  FormGroup,
+  FormLabel,
+  Icon,
+  Input,
+  Popover,
+  ThemeSize,
+} from "@/components";
 import type { Playbook, Step } from "@/types";
 
-import type { EditPlaybook } from "../model/editor";
-import { renameCase, updateStep } from "../model/edits";
+import { updateStep } from "../model/edits";
 import {
   getExtraStepFields,
   getOwnedStepKeys,
   getStepFields,
   setExtraStepFields,
-  setField,
 } from "../model/fields";
-import { getAllIssues } from "../model/rules";
 import { STEP_TABS, type CacaoSpec, type PanelTab } from "../model/specs";
-import { FieldInput } from "./FieldInput";
+import { getVariableUse } from "../model/variableUse";
 import { IssueNotices } from "./IssueNotices";
-import { JsonFieldsEditor } from "./JsonFieldsEditor";
-import { Hint, PanelBody, PanelHeader, SectionTitle } from "./Panel.styles";
+import {
+  HelpSection,
+  Hint,
+  PanelBody,
+  PanelHeader,
+  SpecBadgeRow,
+} from "./Panel.styles";
 import { PanelFormContext } from "./panelForm";
+import {
+  InfoRow,
+  OtherFields,
+  Section,
+  TabFields,
+  type Update,
+} from "./panelSections";
 import { PanelTabContent, PanelTabs } from "./PanelTabs";
+import { ValueList } from "./FieldValue";
+import { useWorkspace } from "./workspaceContext";
 
 type StepPanelProps = {
   playbook: Playbook;
   spec: CacaoSpec;
   stepId: string;
-  edit: EditPlaybook;
   activeTab: PanelTab | undefined;
   onSelectTab: (tab: PanelTab) => void;
 };
@@ -51,6 +69,7 @@ const CaseNameInput: React.FC<CaseNameInputProps> = ({
   return (
     <Input
       $size={ThemeSize.Small}
+      aria-label={`Case ${name}`}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
@@ -58,82 +77,154 @@ const CaseNameInput: React.FC<CaseNameInputProps> = ({
   );
 };
 
+const renameCaseKey = (step: Step, oldKey: string, newKey: string): Step => ({
+  ...step,
+  // Rebuilt to keep the case order.
+  cases: Object.fromEntries(
+    Object.entries(step.cases ?? {}).map(([key, target]) => [
+      key === oldKey ? newKey : key,
+      target,
+    ]),
+  ),
+});
+
+const Cases: React.FC<{
+  step: Step;
+  editing: boolean;
+  onChange: Update<Step>;
+}> = ({ step, editing, onChange }) => (
+  <FormGroup>
+    <FormLabel as="span">Cases</FormLabel>
+    {Object.keys(step.cases ?? {}).map((key) =>
+      editing ? (
+        <CaseNameInput
+          key={key}
+          name={key}
+          isTaken={(name) => name in (step.cases ?? {})}
+          onRename={(name) =>
+            onChange((current) => renameCaseKey(current, key, name))
+          }
+        />
+      ) : (
+        <Hint key={key}>{key}</Hint>
+      ),
+    )}
+  </FormGroup>
+);
+
+/** Variables the step content uses without listing them in Input. */
+const UsedVariables: React.FC<{ names: string[] }> = ({ names }) => {
+  const labelId = useId();
+  const infoId = useId();
+  return (
+    <FormGroup>
+      <SpecBadgeRow>
+        <FormLabel as="span" id={labelId}>
+          Used in this step
+        </FormLabel>
+        <Popover
+          id={infoId}
+          $label="About variables used in this step"
+          $compact
+          $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
+        >
+          <HelpSection>
+            <Hint>
+              Detected from names such as __example__ in the step's content,
+              excluding Input, Output, and step variables. Edit the step's
+              content to change these references.
+            </Hint>
+          </HelpSection>
+        </Popover>
+      </SpecBadgeRow>
+      <ValueList values={names} labelId={labelId} />
+    </FormGroup>
+  );
+};
+
 export const StepPanel: React.FC<StepPanelProps> = ({
   playbook,
   spec,
   stepId,
-  edit,
   activeTab,
   onSelectTab,
 }) => {
+  const workspace = useWorkspace();
   const step = playbook.workflow[stepId];
+  if (!step) return null;
+  const issues = workspace.issues.filter((issue) => issue.ownerId === stepId);
   const definition = spec.stepTypes[step.type];
-  const owned = getOwnedStepKeys(spec, definition);
-  const issues = getAllIssues(playbook, spec).filter(
-    (issue) => issue.ownerId === stepId,
+  const stepFields = getStepFields(spec, definition);
+  // Only actions use agents and targets, so other steps skip the tab.
+  const tabs = STEP_TABS.filter(
+    (candidate) =>
+      candidate !== "resources" ||
+      stepFields.some((field) => field.tab === "resources"),
   );
-  const stepProblems = issues.filter((issue) => !issue.field);
-  const tab =
-    STEP_TABS.find((candidate) => candidate === activeTab) ?? "details";
-  const tabFields = getStepFields(spec, definition).filter(
-    (field) => field.tab === tab,
+  const tab = tabs.find((candidate) => candidate === activeTab) ?? "overview";
+  const undeclared = getVariableUse(step).inputs.filter(
+    (name) => !step.in_args?.includes(name),
   );
-  const cases = step.cases;
-  const editStep = (change: (current: Step) => Step) =>
-    edit((p) => updateStep(p, stepId, change(p.workflow[stepId])));
+  const update: Update<Step> = (change) =>
+    workspace.change({
+      playbook: (current) => {
+        const saved = current.workflow[stepId];
+        return saved ? updateStep(current, stepId, change(saved)) : current;
+      },
+    });
 
   return (
-    <PanelFormContext value={{ playbook, step, ownerId: stepId, tab, issues }}>
+    <PanelFormContext
+      value={{
+        playbook,
+        step,
+        ownerId: stepId,
+        tab,
+        issues,
+        readOnly: !workspace.editing,
+      }}
+    >
       <PanelBody>
         <PanelHeader>
-          <IssueNotices issues={stepProblems} />
-          <PanelTabs tabs={STEP_TABS} onSelectTab={onSelectTab} />
+          <IssueNotices issues={issues.filter((issue) => !issue.field)} />
+          <PanelTabs tabs={tabs} onSelectTab={onSelectTab} />
         </PanelHeader>
-
         <PanelTabContent>
-          {tabFields.length > 0 && (
-            <div>
-              {tabFields.map((field) => (
-                <FieldInput
-                  key={field.key}
-                  field={field}
-                  value={step[field.key]}
-                  path={field.key}
-                  onChange={(value) =>
-                    editStep((current) => setField(current, field.key, value))
-                  }
+          <TabFields
+            tab={tab}
+            fields={stepFields.filter((field) => field.tab === tab)}
+            value={step}
+            onChange={update}
+            general={
+              tab === "overview" &&
+              step.cases && (
+                <Cases
+                  step={step}
+                  editing={workspace.editing}
+                  onChange={update}
                 />
-              ))}
-            </div>
+              )
+            }
+            extras={{
+              Arguments: undeclared.length > 0 && (
+                <UsedVariables names={undeclared} />
+              ),
+            }}
+          />
+          {tab === "overview" && (
+            <Section title="Metadata">
+              <InfoRow label="Type" value={step.type} />
+              <InfoRow label="ID" value={stepId} copyable />
+            </Section>
           )}
-
-          {tab === "details" && cases && (
-            <div>
-              <SectionTitle>Cases</SectionTitle>
-              <Hint>Rename a case here. Drag from "+ case" to add one.</Hint>
-              {Object.keys(cases).map((key) => (
-                <FormGroup key={key}>
-                  <CaseNameInput
-                    name={key}
-                    isTaken={(name) => name in cases}
-                    onRename={(name) =>
-                      edit((p) => renameCase(p, stepId, key, name))
-                    }
-                  />
-                </FormGroup>
-              ))}
-            </div>
-          )}
-
           {tab === "advanced" && (
-            <JsonFieldsEditor
-              label="Other fields"
-              hint="Other step fields, as JSON. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
-              path="advanced"
-              value={getExtraStepFields(step, owned)}
-              onChange={(extra) =>
-                editStep((current) => setExtraStepFields(current, owned, extra))
-              }
+            <OtherFields
+              value={step}
+              owned={getOwnedStepKeys(spec, definition)}
+              hint="Step fields without an input. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
+              getExtra={getExtraStepFields}
+              setExtra={setExtraStepFields}
+              onChange={update}
             />
           )}
         </PanelTabContent>

@@ -14,7 +14,6 @@ export const PATHS = {
   PLAYBOOKS: {
     BASE: "/playbooks",
     DETAIL: "/playbooks/:playbookId",
-    EDIT: "/playbooks/:playbookId/edit",
     EDIT_JSON: "/playbooks/:playbookId/edit-json",
     NEW: "/playbooks/new",
     UPLOAD: "/playbooks/upload",
@@ -25,9 +24,9 @@ export const PATHS = {
   },
   SETTINGS: "/settings",
   SECRETS: "/secrets",
+  VARIABLES: "/variables",
   AUTHENTICATION_INFO: "/authentication-info",
   TARGETS: "/targets",
-  VARIABLES: "/variables",
   LOGIN: "/login",
   LOGIN_CALLBACK: "/login/callback",
   NOT_FOUND: "/are-you-lost",

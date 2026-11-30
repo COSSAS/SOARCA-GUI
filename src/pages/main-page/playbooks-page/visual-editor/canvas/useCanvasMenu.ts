@@ -3,13 +3,8 @@ import { useState } from "react";
 
 import type { Playbook } from "@/types";
 
-import type { CanvasEditor } from "../model/editor";
-import {
-  connect,
-  disconnect,
-  disconnectAll,
-  removeSteps,
-} from "../model/edits";
+import type { CanvasEditor, Selection } from "../model/editor";
+import { connect, disconnect, disconnectAll } from "../model/edits";
 import { getPorts, parseHandleId } from "../model/graph";
 import { NODE_HEIGHT, RANK_GAP } from "../model/layout";
 import {
@@ -38,7 +33,7 @@ const SHORT_ID_LENGTH = 6;
 export const useCanvasMenu = (
   playbook: Playbook,
   spec: CacaoSpec,
-  editor: CanvasEditor | undefined,
+  editor: (CanvasEditor & Selection) | undefined,
 ) => {
   const [menu, setMenu] = useState<ContextMenuState>();
   const { fitView, screenToFlowPosition } = useReactFlow();
@@ -54,7 +49,7 @@ export const useCanvasMenu = (
       {
         type: "item",
         label: "Delete",
-        onSelect: () => editor.edit((p) => removeSteps(p, stepIds)),
+        onSelect: () => editor.onRemoveSteps(stepIds),
       },
     ]);
   };
@@ -201,7 +196,7 @@ export const useCanvasMenu = (
       {
         type: "item",
         label: "Delete",
-        onSelect: () => editor.edit((p) => removeSteps(p, [node.id])),
+        onSelect: () => editor.onRemoveSteps([node.id]),
       },
     ]);
   };

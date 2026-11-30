@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 
 import { Icon, ThemeSize } from "@/components";
 
@@ -12,12 +12,10 @@ import {
   SidePanelTabbedContent,
   SidePanelTitle,
   SidePanelToggle,
-} from "../pages/VisualEditor.styles";
+} from "./SidePanel.styles";
 
 type CollapsibleSidePanelProps = {
   side: "left" | "right";
-  /** Use the width of the right panel, e.g. for a left panel with long content. */
-  wide?: boolean;
   label: string;
   title: ReactNode;
   actions?: ReactNode;
@@ -26,12 +24,10 @@ type CollapsibleSidePanelProps = {
   collapsed: boolean;
   onToggle: () => void;
   children: ReactNode;
-  ref?: Ref<HTMLElement>;
 };
 
 export const CollapsibleSidePanel = ({
   side,
-  wide,
   label,
   title,
   actions,
@@ -39,13 +35,12 @@ export const CollapsibleSidePanel = ({
   collapsed,
   onToggle,
   children,
-  ref,
 }: CollapsibleSidePanelProps) => {
   const pointsLeft = (side === "left") !== collapsed;
   const action = `${collapsed ? "Expand" : "Collapse"} ${label}`;
 
   return (
-    <SidePanel ref={ref} $side={side} $collapsed={collapsed}>
+    <SidePanel $side={side} $collapsed={collapsed}>
       <SidePanelHeader $side={side}>
         <SidePanelToggle type="button" title={action} onClick={onToggle}>
           <Icon
@@ -59,21 +54,11 @@ export const CollapsibleSidePanel = ({
         </SidePanelHeading>
       </SidePanelHeader>
       {tabbed ? (
-        <SidePanelTabbedContent
-          $side={side}
-          $wide={wide}
-          $collapsed={collapsed}
-          inert={collapsed}
-        >
+        <SidePanelTabbedContent $collapsed={collapsed} inert={collapsed}>
           {children}
         </SidePanelTabbedContent>
       ) : (
-        <SidePanelContent
-          $side={side}
-          $wide={wide}
-          $collapsed={collapsed}
-          inert={collapsed}
-        >
+        <SidePanelContent $collapsed={collapsed} inert={collapsed}>
           <SidePanelInner>{children}</SidePanelInner>
         </SidePanelContent>
       )}

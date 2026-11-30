@@ -18,6 +18,11 @@ export const useUnsavedChanges = (hasChanges: boolean) => {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasChanges]);
 
+  // The page can stay open after a save, so the next edit is guarded again.
+  useEffect(() => {
+    if (!hasChanges) saved.current = false;
+  }, [hasChanges]);
+
   useEffect(() => {
     if (blocker.state !== "blocked") return;
     if (window.confirm("You have unsaved changes. Leave without saving?"))

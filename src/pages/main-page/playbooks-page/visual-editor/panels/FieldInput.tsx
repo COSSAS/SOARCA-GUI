@@ -1,30 +1,31 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { ADDRESS_TYPES } from "@/cacaoResources";
 import {
+  Checkbox,
   FormGroup,
   FormLabel,
   Input,
+  RequiredMark,
   SearchSelect,
-  type SearchSelectOption,
   ThemeSize,
   VariableInput,
 } from "@/components";
+import { ADDRESS_TYPES } from "@/cacaoResources";
 
-import { SOARCA_SOURCES } from "../model/references";
 import { isRequired } from "../model/rules";
 import type { Field, ReferenceSource } from "../model/specs";
 import { EntryListEditor } from "./EntryListEditor";
-import { fromLocalInput, toLocalInput } from "./localTime";
 import {
-  AddressRow,
-  CheckboxLabel,
-  FieldMessage,
-  RequiredMark,
-  SectionTitle,
-  TextArea,
-} from "./Panel.styles";
-import { usePanelIssue, useReferenceOptions } from "./panelForm";
+  toOptions,
+  toStringLists,
+  toStrings,
+  useFieldOptions,
+} from "./fieldValues";
+import { FieldValue } from "./FieldValue";
+import { HeadersEditor } from "./HeadersEditor";
+import { fromLocalInput, toLocalInput } from "./localTime";
+import { AddressRow, CodeFont, FieldMessage, TextArea } from "./Panel.styles";
+import { usePanelForm, usePanelIssue, useReferenceOptions } from "./panelForm";
 
 type FieldInputProps = {
   field: Field;
@@ -35,72 +36,31 @@ type FieldInputProps = {
   onChange: (value: unknown) => void;
   /** The `type` of the entry the field is in. Picks the input of a `variable-value` field. */
   entryType?: string;
+  /** Overrides the spec when another field satisfies the requirement. */
+  required?: boolean;
 };
 
 type ControlProps = Omit<FieldInputProps, "path"> & {
   id: string;
   text: string;
   invalid: boolean;
+  required: boolean;
 };
 
 const textOrUndefined = (text: string) => (text.trim() ? text : undefined);
-
-const toStrings = (value: unknown): string[] => {
-  if (Array.isArray(value)) return value.map(String);
-  if (value === undefined || value === null || value === "") return [];
-  return [String(value)];
-};
-
-const toOptions = (values: string[]): SearchSelectOption[] =>
-  values.map((value) => ({ value, label: value }));
-
-/** Addresses and headers: `{ name: [values] }`. */
-type StringLists = Record<string, string[]>;
-
-const toStringLists = (value: unknown): StringLists =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(
-        Object.entries(value).map(([name, values]) => [
-          name,
-          toStrings(values),
-        ]),
-      )
-    : {};
-
-/**
- * Options of a select field. Values that are not in the options stay
- * selectable and are marked, so opening an imported playbook changes nothing.
- */
-const useFieldOptions = (
-  field: Field,
-  selected: string[],
-): SearchSelectOption[] => {
-  const references = useReferenceOptions(field.source);
-  if (!field.source) return toOptions(field.vocabulary ?? []);
-  const suffix = SOARCA_SOURCES.includes(field.source)
-    ? "(not supported)"
-    : "(not defined)";
-  const unknown = selected.filter(
-    (value) => !references.some((option) => option.value === value),
-  );
-  return [
-    ...references,
-    ...unknown.map((value) => ({ value, label: `${value} ${suffix}` })),
-  ];
-};
 
 const EMPTY_MESSAGES: Partial<Record<ReferenceSource, string>> = {
   agents: "No agents yet. Add one in the playbook's Resources tab.",
   targets: "No targets yet. Add one in the playbook's Resources tab.",
   auth: "No authentication yet. Add one in the playbook's Resources tab.",
   variables:
-    "No variables yet. Add one in the playbook's Resources tab or the step's Variables tab.",
+    "No variables yet. Add one in the playbook's Variables tab or the step's Variables tab.",
   steps: "No steps yet. Add one on the canvas.",
 };
 
 /** References, lists and open vocabularies. Only vocabularies accept typed values. */
 const OptionsSelect: React.FC<ControlProps> = (props) => {
-  const { field, id, value, invalid, onChange } = props;
+  const { field, id, value, invalid, required, onChange } = props;
   const selected = toStrings(value);
   const options = useFieldOptions(field, selected);
   const common = {
@@ -114,6 +74,7 @@ const OptionsSelect: React.FC<ControlProps> = (props) => {
         : undefined,
     $invalid: invalid,
     $creatable: !field.source,
+    $required: required,
   };
 
   if (field.kind === "list")
@@ -128,11 +89,12 @@ const OptionsSelect: React.FC<ControlProps> = (props) => {
   return <SearchSelect {...common} $value={selected[0]} $onChange={onChange} />;
 };
 
-/** Edits one address type and its values. Other types of an imported playbook are kept. */
+/** Edits the first address and preserves additional imported addresses. */
 const AddressInput: React.FC<ControlProps> = ({
   id,
   value,
   invalid,
+  required,
   onChange,
 }) => {
   const address = toStringLists(value);
@@ -156,53 +118,25 @@ const AddressInput: React.FC<ControlProps> = ({
           setType(nextType);
         }}
       />
-      <SearchSelect
-        inputId={id}
+      <Input
+        id={id}
         $size={ThemeSize.Small}
-        $multi
-        $creatable
-        $options={[]}
-        $placeholder="Type an address"
-        $invalid={invalid}
-        $value={address[type] ?? []}
-        $onChange={(values) => write(type, values)}
+        placeholder="Type an address"
+        aria-invalid={invalid || undefined}
+        aria-required={required || undefined}
+        value={address[type]?.[0] ?? ""}
+        title={
+          (address[type]?.length ?? 0) > 1
+            ? "SOARCA uses the first address. Additional imported addresses are preserved."
+            : undefined
+        }
+        onChange={(event) => {
+          const extra = (address[type] ?? []).slice(1);
+          const value = event.target.value;
+          write(type, value || extra.length ? [value, ...extra] : []);
+        }}
       />
     </AddressRow>
-  );
-};
-
-/** Headers as "Name: value" lines. */
-const HeadersInput: React.FC<ControlProps> = ({
-  id,
-  value,
-  invalid,
-  onChange,
-}) => {
-  const lines = Object.entries(toStringLists(value)).flatMap(([name, values]) =>
-    values.map((headerValue) => `${name}: ${headerValue}`),
-  );
-  const write = (nextLines: string[]) => {
-    const headers: StringLists = {};
-    for (const line of nextLines) {
-      const [name, ...rest] = line.split(":");
-      if (name.trim())
-        (headers[name.trim()] ??= []).push(rest.join(":").trim());
-    }
-    onChange(Object.keys(headers).length ? headers : undefined);
-  };
-
-  return (
-    <SearchSelect
-      inputId={id}
-      $size={ThemeSize.Small}
-      $multi
-      $creatable
-      $options={[]}
-      $placeholder="Accept: application/json"
-      $invalid={invalid}
-      $value={lines}
-      $onChange={write}
-    />
   );
 };
 
@@ -210,6 +144,7 @@ const SwitchSelect: React.FC<ControlProps> = ({
   id,
   text,
   invalid,
+  required,
   onChange,
 }) => {
   const variables = useReferenceOptions("variables");
@@ -219,6 +154,7 @@ const SwitchSelect: React.FC<ControlProps> = ({
       inputId={id}
       $size={ThemeSize.Small}
       $invalid={invalid}
+      $required={required}
       $creatable
       $placeholder="__variable__:value"
       $options={options}
@@ -228,15 +164,31 @@ const SwitchSelect: React.FC<ControlProps> = ({
   );
 };
 
+/** Grows with its text instead of scrolling. */
+const GrowingTextArea: React.FC<
+  Omit<React.ComponentProps<typeof TextArea>, "ref">
+> = (props) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const textArea = ref.current;
+    if (!textArea) return;
+    textArea.style.height = "auto";
+    const border = textArea.offsetHeight - textArea.clientHeight;
+    textArea.style.height = `${textArea.scrollHeight + border}px`;
+  }, [props.value]);
+  return <TextArea ref={ref} {...props} />;
+};
+
 const Control: React.FC<ControlProps> = (props) => {
-  const { field, id, text, entryType, onChange } = props;
+  const { field, id, text, entryType, required, onChange } = props;
 
   switch (field.kind) {
     case "textarea":
       return (
-        <TextArea
+        <GrowingTextArea
           id={id}
           value={text}
+          aria-required={required || undefined}
           onChange={(e) => onChange(textOrUndefined(e.target.value))}
         />
       );
@@ -246,6 +198,7 @@ const Control: React.FC<ControlProps> = (props) => {
           id={id}
           $size={ThemeSize.Small}
           type="number"
+          aria-required={required || undefined}
           min={field.min}
           max={field.max}
           value={text}
@@ -260,6 +213,7 @@ const Control: React.FC<ControlProps> = (props) => {
           id={id}
           $size={ThemeSize.Small}
           type="datetime-local"
+          aria-required={required || undefined}
           value={toLocalInput(text)}
           onChange={(e) => onChange(fromLocalInput(e.target.value))}
         />
@@ -269,6 +223,7 @@ const Control: React.FC<ControlProps> = (props) => {
         <VariableInput
           id={id}
           $size={ThemeSize.Small}
+          $required={required}
           variableKey={field.key}
           type={entryType ?? "string"}
           value={text}
@@ -279,8 +234,6 @@ const Control: React.FC<ControlProps> = (props) => {
       return <SwitchSelect {...props} />;
     case "address":
       return <AddressInput {...props} />;
-    case "headers":
-      return <HeadersInput {...props} />;
     case "reference":
     case "list":
       return <OptionsSelect {...props} />;
@@ -291,38 +244,60 @@ const Control: React.FC<ControlProps> = (props) => {
           id={id}
           $size={ThemeSize.Small}
           value={text}
+          aria-required={required || undefined}
           onChange={(e) => onChange(textOrUndefined(e.target.value))}
         />
       );
   }
 };
 
-const Required: React.FC<{ field: Field; entryType?: string }> = ({
-  field,
-  entryType,
-}) => (isRequired(field, entryType) ? <RequiredMark>*</RequiredMark> : null);
+const MaybeCode: React.FC<{ code?: boolean; children: React.ReactNode }> = ({
+  code,
+  children,
+}) => (code ? <CodeFont>{children}</CodeFont> : children);
 
-/** One form row for a field from the spec, with its error or warning. */
+/** One form row for a field from the spec, with its error or warning. Outside edit mode it shows the value. */
 export const FieldInput: React.FC<FieldInputProps> = (props) => {
   const { field, value, path, entryType, onChange } = props;
   const id = useId();
+  const labelId = `${id}-label`;
+  const { readOnly } = usePanelForm();
   const issue = usePanelIssue(path);
   const invalid = !!issue?.blocking;
   const message = issue && (
     <FieldMessage $blocking={issue.blocking}>{issue.message}</FieldMessage>
   );
+  const required = props.required ?? isRequired(field, entryType);
+
+  if (field.kind === "headers")
+    return (
+      <FormGroup data-invalid={invalid || undefined}>
+        <HeadersEditor
+          labelId={labelId}
+          title={field.label}
+          value={value}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
+        {message}
+      </FormGroup>
+    );
 
   if (field.kind === "entries" || field.kind === "items")
     return (
       <FormGroup data-invalid={invalid || undefined}>
-        <SectionTitle>
-          {field.label}
-          <Required field={field} />
-        </SectionTitle>
         <EntryListEditor
           field={field}
           value={value}
           path={path}
+          labelId={labelId}
+          readOnly={readOnly}
+          title={
+            <>
+              {field.label}
+              {!readOnly && required && <RequiredMark />}
+            </>
+          }
           onChange={onChange}
         />
         {message}
@@ -332,29 +307,49 @@ export const FieldInput: React.FC<FieldInputProps> = (props) => {
   if (field.kind === "boolean")
     return (
       <FormGroup>
-        <CheckboxLabel>
-          <input
-            type="checkbox"
-            checked={value === true}
-            onChange={(e) => onChange(e.target.checked || undefined)}
-          />
-          {field.label}
-        </CheckboxLabel>
+        <Checkbox
+          $label={
+            <>
+              {field.label}
+              {!readOnly && required && <RequiredMark />}
+            </>
+          }
+          checked={value === true}
+          disabled={readOnly}
+          aria-required={!readOnly && required ? true : undefined}
+          onChange={(e) => onChange(e.target.checked || undefined)}
+        />
       </FormGroup>
     );
 
   return (
     <FormGroup data-invalid={invalid || undefined}>
-      <FormLabel htmlFor={id}>
+      <FormLabel htmlFor={id} id={labelId}>
         {field.label}
-        <Required field={field} entryType={entryType} />
+        {!readOnly && required && <RequiredMark />}
       </FormLabel>
-      <Control
-        {...props}
-        id={id}
-        text={value === undefined || value === null ? "" : String(value)}
-        invalid={invalid}
-      />
+      <MaybeCode code={field.code || field.kind === "variable-value"}>
+        {readOnly ? (
+          <FieldValue
+            field={field}
+            value={value}
+            id={id}
+            labelId={labelId}
+            entryType={entryType}
+          />
+        ) : (
+          <Control
+            field={field}
+            value={value}
+            entryType={entryType}
+            onChange={onChange}
+            id={id}
+            text={value === undefined || value === null ? "" : String(value)}
+            invalid={invalid}
+            required={required}
+          />
+        )}
+      </MaybeCode>
       {message}
     </FormGroup>
   );

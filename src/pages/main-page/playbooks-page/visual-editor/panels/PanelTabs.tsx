@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Tabs, TabsProvider, ThemeSize } from "@/components";
 
 import type { PanelTab } from "../model/specs";
-import { getInvalidDrafts, useJsonDrafts } from "./jsonDrafts";
+import { getInvalidDrafts } from "./jsonDrafts";
 import {
   IssueCount,
   PanelTabBar,
@@ -11,21 +11,20 @@ import {
   PanelTabScroll,
 } from "./Panel.styles";
 import { usePanelForm } from "./panelForm";
+import { useWorkspace } from "./workspaceContext";
 
 /** The content of the active tab. It scrolls below the tabs. */
 export const PanelTabContent = ({ children }: { children: ReactNode }) => (
-  <PanelTabScroll>
+  <PanelTabScroll fillHeight>
     <PanelTabInner>{children}</PanelTabInner>
   </PanelTabScroll>
 );
 
-const TAB_LABELS: Record<PanelTab, string> = {
-  details: "Details",
-  execution: "Execution",
+export const TAB_LABELS: Record<PanelTab, string> = {
+  overview: "Overview",
   variables: "Variables",
-  advanced: "Advanced",
-  metadata: "Metadata",
   resources: "Resources",
+  advanced: "Advanced",
 };
 
 type PanelTabsProps = {
@@ -36,8 +35,8 @@ type PanelTabsProps = {
 /** Tab bar of a properties panel. Each tab shows how many problems it has. */
 export const PanelTabs: React.FC<PanelTabsProps> = ({ tabs, onSelectTab }) => {
   const { playbook, ownerId, tab: activeTab, issues } = usePanelForm();
-  const { drafts } = useJsonDrafts();
-  const invalidDrafts = getInvalidDrafts(drafts, playbook).filter(
+  const { jsonDrafts } = useWorkspace();
+  const invalidDrafts = getInvalidDrafts(jsonDrafts, playbook).filter(
     (draft) => draft.ownerId === ownerId,
   );
 

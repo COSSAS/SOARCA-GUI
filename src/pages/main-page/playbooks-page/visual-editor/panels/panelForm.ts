@@ -16,6 +16,8 @@ export type PanelForm = {
   ownerId: string;
   tab: PanelTab;
   issues: Issue[];
+  /** Fields show their values instead of inputs. */
+  readOnly: boolean;
 };
 
 export const PanelFormContext = createContext<PanelForm | undefined>(undefined);
@@ -32,8 +34,12 @@ export const usePanelIssue = (path: string): Issue | undefined =>
   usePanelForm().issues.find((issue) => issue.field === path);
 
 /** The issues of the fields inside an entry, e.g. all under "agent_definitions.soarca--1". */
-export const useEntryIssues = (path: string): Issue[] =>
-  usePanelForm().issues.filter((issue) => issue.field?.startsWith(`${path}.`));
+export const useEntryIssues = (path: string | undefined): Issue[] => {
+  const issues = useContext(PanelFormContext)?.issues ?? [];
+  return path
+    ? issues.filter((issue) => issue.field?.startsWith(`${path}.`))
+    : [];
+};
 
 /**
  * Options for a reference input. They come from the playbook and soarca.ts for

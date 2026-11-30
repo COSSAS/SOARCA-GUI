@@ -55,7 +55,6 @@ export const CanvasWrapper = styled.div`
           `.edge-${kind} { --xy-edge-stroke: ${getConnectionColor(theme, kind)}; }`,
       )
       .join("\n")}
-
   /* Hover and selection look the same: the edge's own colour, a bit darker and thicker. */
   .react-flow__edge {
     --xy-edge-stroke-selected: ${({ theme }) =>

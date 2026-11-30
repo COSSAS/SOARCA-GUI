@@ -1,6 +1,20 @@
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconKeyboard,
+  IconLayoutGrid,
+} from "@tabler/icons-react";
 import { useReactFlow } from "@xyflow/react";
+import { useState } from "react";
 
-import { Badge, BadgeShape } from "@/components";
+import {
+  Badge,
+  BadgeShape,
+  Icon,
+  IconButton,
+  Popover,
+  ThemeSize,
+} from "@/components";
 import type { Playbook } from "@/types";
 
 import { STEP_TYPE_MIME } from "../canvas/constants";
@@ -14,7 +28,10 @@ import {
   HelpItem,
   HelpSection,
   Hint,
+  PaletteHeading,
   PaletteItem,
+  PaletteItems,
+  PaletteItemsInner,
   PaletteList,
 } from "./Panel.styles";
 
@@ -35,15 +52,18 @@ type StepPaletteProps = {
   playbook: Playbook;
   spec: CacaoSpec;
   onAddStep: (type: string, position: Position) => void;
+  onAutoLayout: () => void;
 };
 
-/** Step types of the spec. Drag one onto the canvas, or click to add it below the last step. */
+/** Step types of the spec as an icon column over the canvas. Drag one onto the canvas, or click to add it below the last step. */
 export const StepPalette: React.FC<StepPaletteProps> = ({
   playbook,
   spec,
   onAddStep,
+  onAutoLayout,
 }) => {
   const { setCenter, getZoom } = useReactFlow();
+  const [collapsed, setCollapsed] = useState(false);
 
   const handleClick = (type: string) => {
     const position = findFreeSpot(playbook);
@@ -55,35 +75,60 @@ export const StepPalette: React.FC<StepPaletteProps> = ({
   };
 
   return (
-    <>
-      <PaletteList>
-        {Object.entries(spec.stepTypes).map(([type, definition]) => (
-          <PaletteItem
-            key={type}
-            draggable
-            disabled={!canAddStep(playbook, type)}
-            title={
-              isStepTypeSupported(type)
-                ? undefined
-                : "SOARCA does not run this step yet"
-            }
-            onDragStart={(e) => e.dataTransfer.setData(STEP_TYPE_MIME, type)}
-            onClick={() => handleClick(type)}
-          >
-            <StepIcon icon={definition.icon} $color={definition.color} />
-            {definition.label}
-          </PaletteItem>
-        ))}
-        <Hint>Drag a step onto the canvas, or click to add it.</Hint>
-      </PaletteList>
-      <HelpSection>
-        {CONTROLS.map(([keys, action]) => (
-          <HelpItem key={keys}>
-            <Badge $shape={BadgeShape.Rounded}>{keys}</Badge>
-            <Hint>{action}</Hint>
-          </HelpItem>
-        ))}
-      </HelpSection>
-    </>
+    <PaletteList role="group" aria-label="Add a step">
+      <PaletteHeading>
+        <Popover
+          id="canvas-controls"
+          $label="Canvas controls"
+          $compact
+          $trigger={<Icon $icon={IconKeyboard} $size={ThemeSize.Small} />}
+        >
+          <HelpSection>
+            {CONTROLS.map(([keys, action]) => (
+              <HelpItem key={keys}>
+                <Badge $shape={BadgeShape.Rounded}>{keys}</Badge>
+                <Hint>{action}</Hint>
+              </HelpItem>
+            ))}
+          </HelpSection>
+        </Popover>
+      </PaletteHeading>
+      <PaletteHeading>
+        <IconButton
+          $icon={IconLayoutGrid}
+          $label="Auto layout"
+          onClick={onAutoLayout}
+        />
+      </PaletteHeading>
+      <PaletteItems $collapsed={collapsed} inert={collapsed}>
+        <PaletteItemsInner>
+          {Object.entries(spec.stepTypes).map(([type, definition]) => (
+            <PaletteItem
+              key={type}
+              draggable
+              disabled={!canAddStep(playbook, type)}
+              aria-label={`Add ${definition.label}`}
+              title={
+                isStepTypeSupported(type)
+                  ? definition.label
+                  : `${definition.label}: SOARCA does not run this step yet`
+              }
+              onDragStart={(e) => e.dataTransfer.setData(STEP_TYPE_MIME, type)}
+              onClick={() => handleClick(type)}
+            >
+              <StepIcon icon={definition.icon} $color={definition.color} />
+            </PaletteItem>
+          ))}
+        </PaletteItemsInner>
+      </PaletteItems>
+      <PaletteHeading>
+        <IconButton
+          $icon={collapsed ? IconChevronDown : IconChevronUp}
+          $label={collapsed ? "Show step types" : "Hide step types"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((current) => !current)}
+        />
+      </PaletteHeading>
+    </PaletteList>
   );
 };

@@ -111,25 +111,6 @@ export const disconnect = (playbook: Playbook, link: Link): Playbook => {
   return updateStep(playbook, link.source, next);
 };
 
-export const renameCase = (
-  playbook: Playbook,
-  stepId: string,
-  oldKey: string,
-  newKey: string,
-): Playbook => {
-  const step = playbook.workflow[stepId];
-  if (!step?.cases || !(oldKey in step.cases) || newKey in step.cases)
-    return playbook;
-  // Rebuild to keep the case order.
-  const cases = Object.fromEntries(
-    Object.entries(step.cases).map(([key, target]) => [
-      key === oldKey ? newKey : key,
-      target,
-    ]),
-  );
-  return updateStep(playbook, stepId, { ...step, cases });
-};
-
 export const addStep = (
   playbook: Playbook,
   stepId: string,

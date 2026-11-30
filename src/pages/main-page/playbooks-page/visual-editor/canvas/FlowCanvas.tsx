@@ -22,8 +22,8 @@ import { Icon } from "@/components";
 import type { Playbook } from "@/types";
 
 import { setPositions, type Position } from "../model/coordinates";
-import type { CanvasEditor } from "../model/editor";
-import { connect, disconnect, removeSteps } from "../model/edits";
+import type { CanvasEditor, Selection } from "../model/editor";
+import { connect, disconnect } from "../model/edits";
 import { parseHandleId, playbookToGraph } from "../model/graph";
 import { getPositions, type Size } from "../model/layout";
 import { canConnect, type Link } from "../model/rules";
@@ -47,14 +47,11 @@ const MULTI_SELECTION_KEYS = ["Control", "Meta"];
 const NODE_ORIGIN: [number, number] = [0.5, 0.5];
 const MIN_ZOOM = 0.2;
 
-type FlowCanvasProps = {
+type FlowCanvasProps = Selection & {
   playbook: Playbook;
   spec: CacaoSpec;
   /** Leave out for a read-only diagram. */
   editor?: CanvasEditor;
-  /** Selected step of a read-only diagram. */
-  selectedStepId?: string;
-  onSelectStep?: (stepId: string | undefined) => void;
 };
 
 const toLink = (connection: Connection | Edge) => ({
@@ -68,8 +65,8 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   playbook,
   spec,
   editor,
-  selectedStepId,
-  onSelectStep,
+  selectedIds,
+  onSelect,
 }) => {
   const { screenToFlowPosition } = useReactFlow();
   const theme = useTheme();
@@ -94,17 +91,14 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   // React Flow rebuilds a node from scratch when it receives a new node object, and
   // hides it until it has a size. The sizes it measured are kept here and handed back.
   const [sizes, setSizes] = useState<Record<string, Size>>({});
-  const editorSelectedIds = editor?.selectedIds;
   const nodes = useMemo(
     (): StepFlowNode[] =>
       graph.nodes.map((node) => ({
         ...node,
         measured: sizes[node.id],
-        selected: editorSelectedIds
-          ? editorSelectedIds.includes(node.id)
-          : node.id === selectedStepId,
+        selected: selectedIds.includes(node.id),
       })),
-    [graph.nodes, sizes, editorSelectedIds, selectedStepId],
+    [graph.nodes, sizes, selectedIds],
   );
   const edges = useMemo(
     (): Edge<Link>[] =>
@@ -124,20 +118,17 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
       setSizes((current) => ({ ...current, ...measured }));
 
     if (!editor) return;
-    const selected = new Set(editor.selectedIds);
+    const selected = new Set(selectedIds);
     const moved: Record<string, Position> = {};
-    const removed: string[] = [];
     for (const change of changes) {
       if (change.type === "select") {
         if (change.selected) selected.add(change.id);
         else selected.delete(change.id);
       } else if (change.type === "position" && change.position)
         moved[change.id] = change.position;
-      else if (change.type === "remove") removed.push(change.id);
     }
     if (changes.some((change) => change.type === "select"))
-      editor.onSelect([...selected]);
-    if (removed.length) editor.edit((p) => removeSteps(p, removed));
+      onSelect([...selected]);
     if (Object.keys(moved).length) editor.edit((p) => setPositions(p, moved));
   };
 
@@ -152,13 +143,11 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
 
   const handleNodeClick = (_: React.MouseEvent, node: StepFlowNode) => {
     // In the editor, React Flow selects on click and reports it through onNodesChange.
-    if (editor) return;
-    onSelectStep?.(selectedStepId === node.id ? undefined : node.id);
+    if (!editor) onSelect([node.id]);
   };
 
   const handlePaneClick = () => {
-    editor?.onSelect([]);
-    onSelectStep?.(undefined);
+    onSelect([]);
     setSelectedEdgeId(undefined);
   };
 
@@ -172,7 +161,11 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
     );
   };
 
-  const menu = useCanvasMenu(playbook, spec, editor);
+  const menu = useCanvasMenu(
+    playbook,
+    spec,
+    editor && { ...editor, selectedIds, onSelect },
+  );
 
   return (
     <CanvasWrapper onContextMenu={(event) => event.preventDefault()}>
@@ -198,7 +191,14 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
         onDrop={handleDrop}
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
+        elementsSelectable={!readOnly}
         deleteKeyCode={readOnly ? null : DELETE_KEYS}
+        onBeforeDelete={async ({ nodes: deleted }) => {
+          // Steps go after a confirmation, together with their connections.
+          if (!deleted.length) return true;
+          editor?.onRemoveSteps(deleted.map((node) => node.id));
+          return false;
+        }}
         minZoom={MIN_ZOOM}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}

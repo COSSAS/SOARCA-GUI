@@ -32,6 +32,7 @@ import {
 import { Execution, Playbook } from "@/types";
 import { PATHS } from "@/utils";
 
+import type { PlaybookDetailState } from "./playbook-detail-page/PlaybookDetailPage";
 import { RunPlaybookModal } from "./playbook-detail-page/RunPlaybookModal";
 import { generatePlaybookFilename } from "./utils";
 
@@ -136,7 +137,10 @@ export const PlaybookActionsMenu: React.FC<PlaybookActionsMenuProps> = ({
         <RequirePermission permission={Permissions.PlaybookWrite}>
           <PopoverItem
             onClick={() =>
-              navigate(PATHS.PLAYBOOKS.EDIT.replace(":playbookId", playbook.id))
+              navigate(
+                PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbook.id),
+                { state: { editing: true } satisfies PlaybookDetailState },
+              )
             }
           >
             <Icon $icon={IconPencil} />
