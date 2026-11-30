@@ -120,6 +120,9 @@ const VariableHistory = ({
           queryKey: storeQueries.variables().queryKey,
         }),
         queryClient.invalidateQueries({
+          queryKey: storeQueries.resolveAll(),
+        }),
+        queryClient.invalidateQueries({
           queryKey: storeQueries.variableVersions(variable.name).queryKey,
         }),
       ]);
@@ -222,14 +225,20 @@ export const VariablesPage: React.FC = () => {
       });
       toast.success("Variable deleted");
     },
+    // A 409 names the playbook mappings that still use the variable.
     onError: (err: Error) =>
       toast.error(formatErrorForToast(err, "Could not delete the variable"), {
         duration: 8000,
       }),
     onSettled: () =>
-      void queryClient.invalidateQueries({
-        queryKey: storeQueries.variables().queryKey,
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: storeQueries.variables().queryKey,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: storeQueries.resolveAll(),
+        }),
+      ]),
   });
 
   const types = [

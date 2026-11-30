@@ -13,10 +13,12 @@ import { useNavigate, useParams } from "react-router";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { deletePlaybook } from "@/api/playbooks";
+import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
 import { formatErrorForToast } from "@/api/utils";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
+import { getExternalVariables } from "@/cacaoResources";
 import {
   Button,
   CardBody,
@@ -95,6 +97,14 @@ export const PlaybookDetailPage: React.FC = () => {
         queryKey: playbookQueries.detail(playbookId).queryKey,
         exact: true,
       });
+      queryClient.removeQueries({
+        queryKey: storeQueries.mapping(playbookId).queryKey,
+        exact: true,
+      });
+      queryClient.removeQueries({
+        queryKey: storeQueries.resolve(playbookId).queryKey,
+        exact: true,
+      });
       queryClient.invalidateQueries({
         queryKey: playbookQueries.list().queryKey,
       });
@@ -105,9 +115,7 @@ export const PlaybookDetailPage: React.FC = () => {
   });
 
   const playbook: Playbook | undefined = query.data;
-  const hasExternalVars = Object.values(
-    playbook?.playbook_variables ?? {},
-  ).some((v) => v.external === true);
+  const hasExternalVars = getExternalVariables(playbook).length > 0;
 
   if (query.isLoading) return loading;
 
