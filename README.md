@@ -198,6 +198,32 @@ instructions to remove its mappings or references first. For these deletion
 conflicts (HTTP 409), the dialog also shows the API's explanation, including
 blocking references when provided. Other API errors keep their generic messages.
 
+In the visual editor's Variables tab, the database-plus button adds an external
+variable backed by a stored variable or secret. The plus button adds an
+external declaration without a stored source. A row's database-plus button
+changes its source. Mappings follow the latest resource version unless a
+version is pinned. The playbook is saved first; if saving its mapping fails,
+the editor keeps the draft for a retry.
+
+On the Resources page, authentication credentials can be mapped to stored
+variables or secrets. Target addresses and ports can use either literals or
+mappings, with the source mode and value on the same row. The eye button opens
+read-only authentication and target details; the pencil opens the editor.
+Only the current version number is shown for these objects, without history or
+restore controls. Address inputs edit one primary address and preserve any
+additional imported entries.
+The playbook Resources tab can add stored authentication and
+targets, or create playbook-only objects. Adding a stored target also adds its
+stored authentication when needed. The GUI copies the CACAO objects into the
+playbook, but not their mappings or secret values.
+Failed stored-resource checks show an error and a retry action. Adding a target
+uses an existing playbook authentication copy only when the store returns 404,
+not when access is denied or the request fails.
+
+The current SOARCA backend does not resolve these mock mappings. In mock mode,
+the run dialog blocks runs with mapped variables or stored objects rather than
+treating mock resolve results as proof that the backend can use them.
+
 ### Enable sign-in
 
 The GUI reads its login providers from `/auth-config.json`, a file you deploy
@@ -470,19 +496,22 @@ Usage of SOARCA-GUI is described here: https://cossas.github.io/SOARCA/docs/
 - Collapse either side panel with its chevron button. A primary-coloured canvas-facing border marks a collapsed panel.
 - Right-click the canvas, a step, a connection or a connection badge for its actions. Hover a submenu or use the arrow keys to open its choices.
 - Hold Shift and drag to select several steps, then drag the selection to move them together.
-- Ctrl-click (Cmd-click on macOS) adds a step to the selection or removes it. The "Controls" section under the step list has the full list of controls.
-- The properties panel groups fields in tabs. A step has Details, Execution, Variables and Advanced. The playbook has Metadata, Resources and Advanced. Fields without a form input, such as extensions, are edited as JSON in the Advanced tab.
-- The editor sets `id`, `created_by`, `created` and `modified` itself, so the panel does not show them.
+- Ctrl-click (Cmd-click on macOS) adds a step to the selection or removes it. The keyboard button next to the step palette lists all controls.
+- The step and playbook panels share tab names. A step has Overview, Variables, Resources and Advanced. The Resources tab holds an action's agent and targets, and steps without them skip it. A playbook has Overview, Variables, Resources and Advanced. Overview starts with the General section: name, description and, for the playbook, validity. A step's Overview also has an Execution section with delay, timeout and owner. Fields without a form input, such as extensions, are edited as JSON in the Advanced tab, next to external references.
+- The step palette also has an auto layout button. The arrow at the bottom of the palette slides the step types closed, leaving the keyboard help, auto layout and the arrow. Click it again to show them.
+- Playbook and step IDs, creation metadata and CACAO version remain visible but read-only.
 - Lists such as playbook types and labels use searchable selects. Type a new value and press Enter to add one that is not in the list.
-- Variables, agents, targets and authentication info are rows that expand one at a time. The input for a variable's value follows its type.
+- Variables, agents, targets, authentication info and commands use tables. Variable tables show the value or source directly after the name, followed by type and constant status. Names and values wrap instead of being cut off; narrow tables scroll horizontally without squeezing the name column. Unchecked sources keep their explanation in a tooltip without a status label. Command headers use a name/value table. Command rows show the command text and type. The eye opens details in view mode; in edit mode the pencil opens the form for editing. A variable's value input follows its type. Step arguments use badges in view mode and selects in edit mode.
 - Valid from and valid until are shown and typed in your local time zone. The playbook stores them in UTC.
-- Fields with a red asterisk are required by CACAO 2.0. Save is blocked while a required field is empty or a JSON box has invalid JSON. It then opens the step and tab with the problem. Missing connections are warnings and do not block saving.
-- The read-only diagram supports panning and step details. Use its zoom buttons to change the zoom.
-- Leaving the visual editor with unsaved changes asks for confirmation, including in-app navigation, reloads and closing the tab.
+- Fields marked "Required" are required by CACAO 2.0. Save is blocked while a required field is empty or a JSON box has invalid JSON. It then opens the step and tab with the problem. Missing connections are warnings and do not block saving.
+- The info button beside Other fields explains how unmodeled JSON fields are handled when saving.
+- The detail page and the new playbook page show the same panels and diagram. On the detail page every field is read-only until you press Edit in the header.
+- Edit switches both panels and the diagram to edit mode in place. The URL, the selected step and the open tabs stay the same. Edit mode adds the step palette, step deletion, connections and layout. Deleting steps asks first, whether you use the panel button, the context menu or the Delete key. Every change goes to one draft. In edit mode the header shows only Cancel and Save, in place of Edit JSON, Edit, Delete, Run and Export. Save stores the playbook and its resource mappings together and returns to view mode. Cancel asks before it discards changes. "Edit" in a playbook card's menu opens the detail page in edit mode.
+- Leaving a playbook page with unsaved changes asks for confirmation, including in-app navigation, reloads and closing the tab.
 
 ### JSON playbook editor
 
-- "Edit JSON", next to "Edit" on a playbook page or in a playbook card's menu, opens the raw playbook JSON in a text editor.
+- "Edit JSON", on a playbook page or in a playbook card's menu, opens the raw playbook JSON in a text editor.
 - The GUI checks that the text is valid JSON with the CACAO playbook fields it needs before it saves. SOARCA checks the rest when it receives the playbook.
 
 ## Acknowledgements
