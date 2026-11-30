@@ -1,25 +1,19 @@
 import styled, { css } from "styled-components";
 
 import { Button } from "./Button";
+import { ScrollArea } from "./ScrollArea";
 
 export interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
   $collapsed?: boolean;
 }
 
-/**
- * App sidebar. It can collapse to an icon rail. The icons keep their
- * place in both states, so only the width animates and the labels get clipped.
- * @param $collapsed - Shows only icons (default: false)
- */
-export const Sidebar = styled.aside<SidebarProps>`
-  overflow: hidden auto;
+const SidebarFrame = styled.aside<{ $collapsed?: boolean }>`
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: ${({ theme }) => theme.spacing.lg};
 
   width: ${({ $collapsed }) => ($collapsed ? "calc(4.5rem + 2px)" : "15rem")};
-  padding: ${({ theme }) => theme.spacing.lg};
   border-right: ${({ theme, $collapsed }) =>
     $collapsed
       ? `2px solid ${theme.colors.primary.main}`
@@ -30,11 +24,39 @@ export const Sidebar = styled.aside<SidebarProps>`
   background-color: ${({ theme }) => theme.colors.background.primary};
 
   transition: width ${({ theme }) => theme.transitions.base};
+`;
+
+const SidebarScroll = styled(ScrollArea)`
+  flex: 1;
+`;
+
+const SidebarInner = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.lg};
+
+  padding: ${({ theme }) => theme.spacing.lg};
 
   > * {
     min-width: 2.5rem;
   }
 `;
+
+/**
+ * App sidebar. It can collapse to an icon rail. The icons keep their
+ * place in both states, so only the width animates and the labels get clipped.
+ * @param $collapsed - Shows only icons (default: false)
+ */
+export function Sidebar({ $collapsed, children, ...rest }: SidebarProps) {
+  return (
+    <SidebarFrame $collapsed={$collapsed} {...rest}>
+      <SidebarScroll fillHeight verticalOnly>
+        <SidebarInner>{children}</SidebarInner>
+      </SidebarScroll>
+    </SidebarFrame>
+  );
+}
 
 export const SidebarHeader = styled.div`
   display: flex;
@@ -66,10 +88,9 @@ export const SidebarLogos = styled.div`
 export const SidebarLogo = styled.img<{ $hidden: boolean; $small?: boolean }>`
   position: absolute;
   top: 0;
-  left: 0.25rem;
+  left: ${({ $small }) => ($small ? "0.25rem" : "0")};
 
-  width: ${({ $small }) => ($small ? "2rem" : "11.5rem")};
-  max-width: ${({ $small }) => ($small ? "none" : "calc(100% - 1.5rem)")};
+  width: ${({ $small }) => ($small ? "2rem" : "100%")};
   height: 100%;
 
   object-fit: contain;
@@ -87,6 +108,7 @@ export const SidebarLabel = styled.span<{ $hidden: boolean }>`
  */
 export const SidebarAction = styled(Button)`
   gap: 0;
+  width: 100%;
 `;
 
 export const SidebarActionLabel = styled.span<{ $hidden: boolean }>`

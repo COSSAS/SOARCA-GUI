@@ -8,7 +8,7 @@ import { CenteredCardContent, Spinner, ThemeSize } from "./components";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
-import { MainPage } from "./pages/main-page/MainPage";
+import { MainPage, ScrollPage } from "./pages/main-page/MainPage";
 import { SettingsPage } from "./pages/main-page/SettingsPage";
 import { ExecutionDetailPage } from "./pages/main-page/monitoring-page/ExecutionDetailPage";
 import { MonitoringPage } from "./pages/main-page/monitoring-page/MonitoringPage";
@@ -53,25 +53,53 @@ function App() {
         <Route path={PATHS.BASE} element={<MainPage />}>
           <Route element={<AuthGate />}>
             <Route index element={<Navigate to={PATHS.DASHBOARD} replace />} />
-            <Route
-              path={PATHS.DASHBOARD}
-              element={<PlaceholderPage content="⚠️ Dashboard coming soon!" />}
-            />
+            <Route element={<ScrollPage />}>
+              <Route
+                path={PATHS.DASHBOARD}
+                element={
+                  <PlaceholderPage content="⚠️ Dashboard coming soon!" />
+                }
+              />
+              <Route
+                element={
+                  <PermissionGate permission={Permissions.PlaybookRead} />
+                }
+              >
+                <Route
+                  path={PATHS.PLAYBOOKS.BASE}
+                  element={<PlaybooksPage />}
+                />
+                <Route
+                  path={PATHS.MONITORING.BASE}
+                  element={<MonitoringPage />}
+                />
+                <Route
+                  path={PATHS.MONITORING.DETAIL}
+                  element={<ExecutionDetailPage />}
+                />
+              </Route>
+              <Route
+                element={
+                  <PermissionGate permission={Permissions.PlaybookWrite} />
+                }
+              >
+                <Route
+                  path={PATHS.PLAYBOOKS.UPLOAD}
+                  element={<PlaybookCreatePage />}
+                />
+                <Route
+                  path={PATHS.PLAYBOOKS.EDIT_JSON}
+                  element={<PlaybookJsonEditPage />}
+                />
+              </Route>
+              <Route path={PATHS.SETTINGS} element={<SettingsPage />} />
+            </Route>
             <Route
               element={<PermissionGate permission={Permissions.PlaybookRead} />}
             >
-              <Route path={PATHS.PLAYBOOKS.BASE} element={<PlaybooksPage />} />
               <Route
                 path={PATHS.PLAYBOOKS.DETAIL}
                 element={<PlaybookDetailPage />}
-              />
-              <Route
-                path={PATHS.MONITORING.BASE}
-                element={<MonitoringPage />}
-              />
-              <Route
-                path={PATHS.MONITORING.DETAIL}
-                element={<ExecutionDetailPage />}
               />
             </Route>
             <Route
@@ -80,10 +108,6 @@ function App() {
               }
             >
               <Route
-                path={PATHS.PLAYBOOKS.UPLOAD}
-                element={<PlaybookCreatePage />}
-              />
-              <Route
                 path={PATHS.PLAYBOOKS.NEW}
                 element={withSuspense(<PlaybookVisualCreatePage />)}
               />
@@ -91,12 +115,7 @@ function App() {
                 path={PATHS.PLAYBOOKS.EDIT}
                 element={withSuspense(<PlaybookVisualEditPage />)}
               />
-              <Route
-                path={PATHS.PLAYBOOKS.EDIT_JSON}
-                element={<PlaybookJsonEditPage />}
-              />
             </Route>
-            <Route path={PATHS.SETTINGS} element={<SettingsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to={PATHS.NOT_FOUND} replace />} />
