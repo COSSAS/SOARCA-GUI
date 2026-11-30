@@ -18,7 +18,7 @@ import {
   ThemeVariant,
 } from "@/components";
 
-import { HistoryLoading, Muted, TableText } from "./StorePages.styles";
+import { Muted, TableText } from "./StorePages.styles";
 import { formatStoreDate } from "./utils";
 
 // Shared parts of the Secrets, Variables and CACAO Resource tabs.
@@ -95,12 +95,7 @@ export function ResourceHistory({
   /** Shown above the versions once they are loaded. */
   note?: ReactNode;
 }>) {
-  if (query.isLoading)
-    return (
-      <HistoryLoading>
-        <Spinner $size={ThemeSize.Small} />
-      </HistoryLoading>
-    );
+  if (query.isLoading) return <Spinner $size={ThemeSize.Small} />;
 
   if (query.isLoadingError)
     return <QueryError query={query} fallback="Could not load the versions" />;

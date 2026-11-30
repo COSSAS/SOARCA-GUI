@@ -30,13 +30,6 @@ export const TableTabs = styled.nav`
   }
 `;
 
-export const HistoryLoading = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3rem;
-`;
-
 export const TableText = styled.span`
   overflow: hidden;
   display: inline-block;
@@ -68,6 +61,13 @@ export const Mono = styled.span`
 export const Muted = styled.span`
   font: ${({ theme }) => theme.typography.caption.font};
   color: ${({ theme }) => theme.colors.text.secondary};
+`;
+
+export const SourceControls = styled.div`
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: ${({ theme }) => theme.spacing.sm};
+  align-items: start;
 `;
 
 export const RowActions = styled.div`

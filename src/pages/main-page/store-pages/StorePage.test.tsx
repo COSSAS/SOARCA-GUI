@@ -15,7 +15,6 @@ import {
   afterAll,
   afterEach,
   beforeAll,
-  beforeEach,
   describe,
   expect,
   it,
@@ -26,6 +25,8 @@ import {
   createVariable,
   deleteVariable,
   getSecretBackend,
+  getCacaoResources,
+  getCacaoFieldMapping,
   getSecrets,
   getSecretVersions,
   getVariableVersions,
@@ -36,7 +37,7 @@ import {
 import { AuthContext } from "@/auth/AuthContext";
 import { Permissions, type Permission } from "@/auth/permissions";
 import { theme } from "@/theme";
-import type { SecretMetadata, StoredVariable } from "@/types";
+import type { CacaoResource, SecretMetadata, StoredVariable } from "@/types";
 
 import { StorePage } from "./StorePage";
 
@@ -50,6 +51,8 @@ vi.mock("@/api/store", () => ({
   updateVariableValue: vi.fn(),
   updateVariableDescription: vi.fn(),
   deleteVariable: vi.fn(),
+  getCacaoResources: vi.fn(),
+  getCacaoFieldMapping: vi.fn(),
 }));
 
 const variable = (name: string, version: number): StoredVariable => ({
@@ -128,24 +131,59 @@ afterAll(() => {
   HTMLDialogElement.prototype.close = originalClose;
 });
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
-
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
-  vi.unstubAllGlobals();
 });
 
 describe("Secrets and variables page", () => {
+  it.each([
+    {
+      path: "/targets",
+      type: "http-api",
+      label: "target",
+      permission: Permissions.TargetRead,
+      write: Permissions.TargetWrite,
+    },
+    {
+      path: "/authentication-info",
+      type: "http-basic",
+      label: "authentication",
+      permission: Permissions.AuthenticationInfoRead,
+      write: Permissions.AuthenticationInfoWrite,
+    },
+  ])(
+    "opens a read-only $label even when editing is permitted",
+    async ({ path, type, label, permission, write }) => {
+      const resource: CacaoResource = {
+        version: 2,
+        modified: "2026-01-01",
+        modified_by: "identity--1",
+        object: { id: `${type}--1`, type, name: "Example resource" },
+      };
+      vi.mocked(getCacaoResources).mockResolvedValue([resource]);
+      vi.mocked(getCacaoFieldMapping).mockResolvedValue(null);
+      renderStore(path, [permission, write, Permissions.MappingWrite]);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Show Example resource" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: `View ${label}`,
+      });
+      expect(await within(dialog).findByText("Example resource")).toBeTruthy();
+      expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
+      expect(within(dialog).queryByRole("textbox")).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      expect(
+        screen.getByRole("button", { name: "Edit Example resource" }),
+      ).toBeTruthy();
+      expect(screen.getByText("v2")).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /View history of/ }),
+      ).toBeNull();
+    },
+  );
+
   it("sorts and searches variables, then switches to secret versions", async () => {
     vi.mocked(getVariables).mockResolvedValue([
       variable("zebra", 2),
