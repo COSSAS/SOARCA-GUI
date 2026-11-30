@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import ReactSelect, {
   type MultiValue,
   type Props as ReactSelectProps,
@@ -7,11 +7,15 @@ import ReactSelect, {
   type Theme as SelectTheme,
 } from "react-select";
 import CreatableSelect from "react-select/creatable";
-import { type DefaultTheme, useTheme } from "styled-components";
+import { styled, type DefaultTheme, useTheme } from "styled-components";
 
 import { getControlSize, ThemeSize } from "./utils";
 
-export type SearchSelectOption = { value: string; label: string };
+export type SearchSelectOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
 
 type CommonProps = {
   inputId?: string;
@@ -24,6 +28,11 @@ type CommonProps = {
   $size?: ThemeSize;
   /** Shows the error border. */
   $invalid?: boolean;
+  $disabled?: boolean;
+  $loading?: boolean;
+  $ariaLabel?: string;
+  $clearable?: boolean;
+  $required?: boolean;
 };
 
 export type SearchSelectProps = CommonProps &
@@ -110,7 +119,7 @@ const useSelectStyles = (size: ThemeSize, invalid: boolean) => {
       // A tint with normal text stays readable in both modes, unlike text on the solid primary colour.
       option: (base, state) => ({
         ...base,
-        color: text.primary,
+        color: state.isDisabled ? text.tertiary : text.primary,
         fontWeight: state.isSelected ? theme.fonts.weight.semibold : undefined,
         backgroundColor: state.isSelected ? primary.bg : base.backgroundColor,
       }),
@@ -118,6 +127,10 @@ const useSelectStyles = (size: ThemeSize, invalid: boolean) => {
     return { styles, selectTheme: toSelectTheme(theme) };
   }, [theme, size, invalid]);
 };
+
+const SelectContainer = styled.div`
+  min-width: 0;
+`;
 
 /**
  * Searchable select built on react-select, styled like `Input`.
@@ -131,6 +144,13 @@ const useSelectStyles = (size: ThemeSize, invalid: boolean) => {
  * <SearchSelect $multi $creatable $options={[]} $value={labels} $onChange={setLabels} />
  */
 export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const menuOpen = useRef(false);
+  const escapeClosedMenu = useRef(false);
+  const containerRef = useCallback((node: HTMLDivElement | null) => {
+    const dialog = node?.closest("dialog");
+    if (dialog) setPortalTarget(dialog);
+  }, []);
   const {
     $options,
     $creatable,
@@ -149,8 +169,13 @@ export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
   const selectProps: ReactSelectProps<Option, boolean> = {
     inputId: props.inputId,
     options: $options,
+    isOptionDisabled: (option) => !!option.disabled,
+    isDisabled: props.$disabled,
+    isLoading: props.$loading,
+    "aria-label": props.$ariaLabel,
+    required: props.$required,
     isMulti: !!props.$multi,
-    isClearable: true,
+    isClearable: props.$clearable ?? true,
     placeholder: $placeholder ?? "Select…",
     value: props.$multi
       ? props.$value.map(toOption)
@@ -162,20 +187,46 @@ export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
       if (props.$multi) props.$onChange(values);
       else props.$onChange(values[0]);
     },
+    onMenuOpen: () => {
+      menuOpen.current = true;
+    },
+    onMenuClose: () => {
+      menuOpen.current = false;
+    },
     noOptionsMessage: $emptyMessage ? () => $emptyMessage : undefined,
-    menuPortalTarget: document.body,
+    // A menu outside an open <dialog> would sit below the dialog's top layer.
+    menuPortalTarget: portalTarget ?? document.body,
+    menuPosition: "fixed",
     menuPlacement: "auto",
     styles,
     theme: selectTheme,
   };
 
-  return $creatable ? (
-    <CreatableSelect
-      {...selectProps}
-      formatCreateLabel={(text) => `Use "${text}"`}
-      noOptionsMessage={() => "Type to add a value"}
-    />
-  ) : (
-    <ReactSelect {...selectProps} />
+  return (
+    <SelectContainer
+      ref={containerRef}
+      onKeyDownCapture={(event) => {
+        if (event.key === "Escape") {
+          escapeClosedMenu.current = menuOpen.current;
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && escapeClosedMenu.current) {
+          escapeClosedMenu.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      {$creatable ? (
+        <CreatableSelect
+          {...selectProps}
+          formatCreateLabel={(text) => `Use "${text}"`}
+          noOptionsMessage={() => $emptyMessage ?? "Type to add a value"}
+        />
+      ) : (
+        <ReactSelect {...selectProps} />
+      )}
+    </SelectContainer>
   );
 };

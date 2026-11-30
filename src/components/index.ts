@@ -26,6 +26,7 @@ export * from "./Spinner";
 export * from "./Table";
 export * from "./Tabs";
 export * from "./Typography";
+export * from "./VariableInput";
 
 export * from "./cards/index";
 export * from "./utils";
