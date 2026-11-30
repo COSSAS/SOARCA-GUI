@@ -9,6 +9,16 @@ import {
   ThemeVariant,
 } from "./utils";
 
+const CenteredSpinner = styled.div`
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  padding: ${({ theme }) => theme.spacing.lg} 0;
+`;
+
 const Ring = styled.div<{ $px: number }>`
   position: relative;
   width: ${({ $px }) => `${$px}px`};
@@ -47,26 +57,25 @@ export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   $color?: string;
   $trackColor?: string;
   $withContainer?: boolean;
+  $inline?: boolean;
 }
 
 /**
  * Animated circular spinner component for indicating loading states.
- * Can be centered in a container or positioned using className.
+ * Centered in its container by default; set `$inline` for inline placement (e.g. inside buttons).
  * @param $size - Size on the icon scale (see Icon). The ring is drawn around it, so the spinner is 1.5x that size. Defaults to Medium.
  * @param $color - Custom CSS color for the spinning arc. Overrides $variant if provided.
  * @param $trackColor - Custom CSS color for the background ring track. Uses theme colors if not specified.
  * @param $variant - Theme color variant: "primary", "success", "error", "warning", "accent". Defaults to "primary".
  * @param $withContainer - When true, draws a white spinner on a filled circle in the variant color, matching a round Icon of the same size. Defaults to false.
+ * @param $inline - When true, omits the centering wrapper so the spinner sits inline next to text or icons. Defaults to false.
  * @param className - Optional CSS class name for custom positioning or styling overrides.
  * @example
- * // Default medium primary spinner
+ * // Default centered medium primary spinner
  * <Spinner />
  * @example
- * // Spinner next to round icons
- * <Spinner $variant={ThemeVariant.Warning} $withContainer />
- * @example
- * // Custom size and colors
- * <Spinner $size={ThemeSize.Large} $color="#ff0000" $trackColor="#ffffff20" />
+ * // Inline spinner inside a button
+ * <Spinner $inline />
  */
 export const Spinner: React.FC<SpinnerProps> = ({
   $variant = ThemeVariant.Primary,
@@ -74,6 +83,7 @@ export const Spinner: React.FC<SpinnerProps> = ({
   $color,
   $trackColor,
   $withContainer = false,
+  $inline = false,
   className,
   ...rest
 }) => {
@@ -92,9 +102,9 @@ export const Spinner: React.FC<SpinnerProps> = ({
 
   const spinner = (
     <Ring
-      className={$withContainer ? undefined : className}
+      className={!$withContainer && $inline ? className : undefined}
       $px={ringSize}
-      {...($withContainer ? {} : rest)}
+      {...(!$withContainer && $inline ? rest : {})}
     >
       <IconCircle
         color={trackColor}
@@ -106,16 +116,24 @@ export const Spinner: React.FC<SpinnerProps> = ({
     </Ring>
   );
 
-  return $withContainer ? (
-    <SpinnerContainer
-      className={className}
-      $variant={$variant}
-      $px={pixelSize * 1.5}
-      {...rest}
-    >
-      {spinner}
-    </SpinnerContainer>
-  ) : (
+  if ($withContainer) {
+    return (
+      <SpinnerContainer
+        className={className}
+        $variant={$variant}
+        $px={pixelSize * 1.5}
+        {...rest}
+      >
+        {spinner}
+      </SpinnerContainer>
+    );
+  }
+
+  return $inline ? (
     spinner
+  ) : (
+    <CenteredSpinner className={className} {...rest}>
+      {spinner}
+    </CenteredSpinner>
   );
 };

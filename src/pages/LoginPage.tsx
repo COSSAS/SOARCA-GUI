@@ -168,7 +168,7 @@ export const LoginPage: React.FC = () => {
                   <span>{provider.label}</span>
                 </ProviderIdentity>
                 {pendingProvider === provider.id ? (
-                  <Spinner />
+                  <Spinner $inline />
                 ) : (
                   <Icon $icon={IconArrowRight} className="provider-arrow" />
                 )}
