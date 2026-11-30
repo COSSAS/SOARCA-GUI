@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 export const Description = styled.p`
-  margin: 0 0 ${({ theme }) => theme.spacing.lg} 0;
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
   font: ${({ theme }) => theme.typography.body.font};
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
