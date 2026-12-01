@@ -23,7 +23,7 @@ import {
   TableToolbar,
 } from "@/components";
 import { ThemeSize, ThemeVariant } from "@/components/utils";
-import { PlaybookExecutionStatus } from "@/enums";
+import { PlaybookExecutionStatus, SoarcaApiStepExecutionStatus } from "@/enums";
 import {
   getBadgeVariantFromStatus,
   getPlaybookStatusFromSoarcaStatus,
@@ -49,7 +49,9 @@ interface PlaybookRow {
 const hasOngoingManualActions = (report: PlaybookExecutionReport): boolean => {
   const steps = Object.values(report.step_results || {});
   return steps.some(
-    (step) => step.automated_execution === false && step.status === "ongoing",
+    (step) =>
+      step.automated_execution === false &&
+      step.status === SoarcaApiStepExecutionStatus.ONGOING,
   );
 };
 
@@ -68,7 +70,7 @@ const columns: ColumnDef<PlaybookRow>[] = [
     id: "started",
     accessorFn: (r) => parseDate(r.started)?.getTime() ?? 0,
     header: "Start time",
-    size: 2,
+    size: 3,
     cell: ({ row }) => formatDateTime(row.original.started),
   },
   {

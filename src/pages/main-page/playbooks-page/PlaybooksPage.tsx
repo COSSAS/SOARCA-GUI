@@ -55,15 +55,16 @@ const PlaybookTimeline: React.FC<PlaybookTimelineProps> = ({
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const updateWidth = () => {
-      if (containerRef.current) {
-        setContainerWidth(containerRef.current.offsetWidth);
-      }
-    };
+    const el = containerRef.current;
+    if (!el) return;
 
+    const updateWidth = () => setContainerWidth(el.offsetWidth);
     updateWidth();
-    window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   // Calculate max visible steps based on container width

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthGate, PermissionGate } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
 
@@ -31,6 +31,19 @@ const withSuspense = (page: React.ReactNode) => (
   <Suspense fallback={<Spinner $size={ThemeSize.Medium} />}>{page}</Suspense>
 );
 
+const LegacyPlaybookEditRedirect = () => {
+  const { playbookId = "" } = useParams();
+  return (
+    <Navigate
+      to={PATHS.PLAYBOOKS.DETAIL.replace(
+        ":playbookId",
+        encodeURIComponent(playbookId),
+      )}
+      replace
+    />
+  );
+};
+
 function App() {
   return (
     <>
@@ -59,10 +72,6 @@ function App() {
                   element={<PlaybooksPage />}
                 />
                 <Route
-                  path={PATHS.MONITORING.BASE}
-                  element={<MonitoringPage />}
-                />
-                <Route
                   path={PATHS.MONITORING.DETAIL}
                   element={<ExecutionDetailPage />}
                 />
@@ -87,8 +96,16 @@ function App() {
               element={<PermissionGate permission={Permissions.PlaybookRead} />}
             >
               <Route
+                path={PATHS.MONITORING.BASE}
+                element={<MonitoringPage />}
+              />
+              <Route
                 path={PATHS.PLAYBOOKS.DETAIL}
                 element={<PlaybookDetailPage />}
+              />
+              <Route
+                path="/playbooks/:playbookId/edit"
+                element={<LegacyPlaybookEditRedirect />}
               />
             </Route>
             <Route

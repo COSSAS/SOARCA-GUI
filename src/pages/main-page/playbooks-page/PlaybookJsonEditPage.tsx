@@ -32,17 +32,33 @@ import { PATHS } from "@/utils";
 
 import { ActionButtons, ErrorMessage } from "./shared.styles";
 import { validatePlaybookJson } from "./utils";
+import { useUnsavedChanges } from "./workspace/useUnsavedChanges";
 
 export const PlaybookJsonEditPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { playbookId = "" } = useParams();
   const detailPath = PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId);
-  const [jsonContent, setJsonContent] = useState<string | null>(null);
-  const [error, setError] = useState<string>("");
+  const [draft, setDraft] = useState<{ id: string; content: string } | null>(
+    null,
+  );
+  const [draftError, setDraftError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   const query = useQuery(playbookQueries.detail(playbookId));
   const playbook = query.data;
+
+  const initialJsonContent = useMemo(
+    () => (playbook ? JSON.stringify(playbook, null, 2) : ""),
+    [playbook],
+  );
+  const currentContent =
+    draft?.id === playbookId ? draft.content : initialJsonContent;
+  const error = draftError?.id === playbookId ? draftError.message : "";
+  const hasChanges = currentContent.trim() !== initialJsonContent.trim();
+  const { markSaved, leaveDialog } = useUnsavedChanges(hasChanges);
 
   const updateMutation = useMutation({
     mutationFn: (data: Playbook) => updatePlaybook(playbookId, data),
@@ -60,37 +76,40 @@ export const PlaybookJsonEditPage: React.FC = () => {
       queryClient.invalidateQueries({
         queryKey: storeQueries.resolve(playbookId).queryKey,
       });
+      markSaved();
       navigate(detailPath);
     },
     onError: (err: Error) => {
-      setError(err.message || "Failed to update playbook");
+      setDraftError({
+        id: playbookId,
+        message: err.message || "Failed to update playbook",
+      });
       toast.error(formatErrorForToast(err, "Failed to update playbook"));
     },
   });
 
-  const initialJsonContent = useMemo(
-    () => (playbook ? JSON.stringify(playbook, null, 2) : ""),
-    [playbook],
-  );
-  const currentContent = jsonContent ?? initialJsonContent;
-
   const handleChange = (value: string) => {
-    setJsonContent(value);
+    setDraft({ id: playbookId, content: value });
     const validation = validatePlaybookJson(value);
-    setError(validation.valid ? "" : validation.error || "Invalid JSON");
+    setDraftError({
+      id: playbookId,
+      message: validation.valid ? "" : validation.error || "Invalid JSON",
+    });
   };
 
   const handleSubmit = () => {
     const validation = validatePlaybookJson(currentContent);
     if (!validation.valid || !validation.data) {
-      setError(validation.error || "Invalid JSON");
+      setDraftError({
+        id: playbookId,
+        message: validation.error || "Invalid JSON",
+      });
       return;
     }
-    setError("");
+    setDraftError(null);
     updateMutation.mutate({ ...validation.data, id: playbookId });
   };
 
-  const hasChanges = currentContent.trim() !== initialJsonContent.trim();
   const canSubmit = hasChanges && !error && !updateMutation.isPending;
 
   return (
@@ -151,6 +170,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
           )}
         </CardBody>
       </CardContainer>
+      {leaveDialog}
     </Spacer>
   );
 };

@@ -96,12 +96,6 @@ export const MainPage: React.FC = () => {
   const navigate = useNavigate();
   const { resolved } = useThemeMode();
   const location = useLocation();
-<<<<<<< HEAD
-=======
-  const isTablePage =
-    !!resourceTabAt(location.pathname) ||
-    !!matchPath({ path: PATHS.MONITORING.BASE, end: true }, location.pathname);
->>>>>>> 38cfbeb (Use the shared table on Monitoring)
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(COLLAPSED_KEY) === "true",
   );

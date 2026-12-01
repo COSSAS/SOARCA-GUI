@@ -30,7 +30,7 @@ export const PlaybookListItem = styled.div`
 
     width: 4px;
 
-    background-color: ${({ theme }) => theme.colors.palette.primary};
+    background-color: ${({ theme }) => theme.colors.primary.main};
   }
 
   &:hover {
@@ -84,7 +84,7 @@ export const TimelineLine = styled.div`
 
   height: 2px;
 
-  background-color: ${({ theme }) => theme.colors.palette.primary};
+  background-color: ${({ theme }) => theme.colors.primary.main};
 `;
 
 export const TimelineSteps = styled.div`
