@@ -14,7 +14,6 @@ import styled from "styled-components";
 
 import { deleteVariable, updateVariableValue } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
-import { formatErrorForToast } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
@@ -27,6 +26,7 @@ import {
   DataTable,
   HeaderActions,
   Icon,
+  Notice,
   QueryError,
   Spinner,
   TableInset,
@@ -111,9 +111,7 @@ const VariableHistory = ({
     onSuccess: (saved) => {
       toast.success(`Restored as v${saved.version}`);
     },
-    onError: (err: Error) => {
-      toast.error(formatErrorForToast(err, "Could not restore the version"));
-    },
+
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
@@ -134,11 +132,19 @@ const VariableHistory = ({
       query={query}
       empty={versions.length === 0}
       note={
-        variable.oldest_version > 1 && (
-          <Muted>
-            Versions before v{variable.oldest_version} are no longer kept.
-          </Muted>
-        )
+        <>
+          {restore.error && (
+            <Notice
+              variant={ThemeVariant.Error}
+              message={`Could not restore the version. ${restore.error.message}`}
+            />
+          )}
+          {variable.oldest_version > 1 && (
+            <Muted>
+              Versions before v{variable.oldest_version} are no longer kept.
+            </Muted>
+          )}
+        </>
       }
     >
       <VersionTimeline
@@ -194,7 +200,10 @@ export const VariablesPage: React.FC = () => {
   const [type, setType] = useState("");
   const [dialog, setDialog] = useState<Dialog>();
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
-  const close = () => setDialog(undefined);
+  const close = () => {
+    setDialog(undefined);
+    remove.reset();
+  };
   const toggleReveal = useCallback((name: string) => {
     setRevealed((previous) => {
       const next = new Set(previous);
@@ -225,11 +234,7 @@ export const VariablesPage: React.FC = () => {
       });
       toast.success("Variable deleted");
     },
-    // A 409 names the playbook mappings that still use the variable.
-    onError: (err: Error) =>
-      toast.error(formatErrorForToast(err, "Could not delete the variable"), {
-        duration: 8000,
-      }),
+
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -413,6 +418,8 @@ export const VariablesPage: React.FC = () => {
         $confirmLabel="Delete"
         $confirmVariant={ThemeVariant.Error}
         $isPending={remove.isPending}
+        // A 409 names the playbook mappings that still use the variable.
+        $error={remove.error?.message}
         $onCancel={close}
         $onConfirm={() => activeVariable && remove.mutate(activeVariable.name)}
       />

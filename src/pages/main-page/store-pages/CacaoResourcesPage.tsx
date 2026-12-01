@@ -6,7 +6,6 @@ import toast from "react-hot-toast";
 
 import { deleteCacaoResource } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
-import { formatErrorForToast } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
 import {
@@ -32,7 +31,6 @@ import {
   nameColumn,
   ResourceToolbar,
   versionColumn,
-  type ResourceSummary,
 } from "./ResourceTable";
 import { RowActions } from "./StorePages.styles";
 import { matchesSearch, shortIdentity } from "./utils";
@@ -40,12 +38,12 @@ import { matchesSearch, shortIdentity } from "./utils";
 const resourceName = (resource: CacaoResource) =>
   resource.object.name || resource.object.id;
 
-const toSummary = (resource: CacaoResource): ResourceSummary => ({
+type Row = CacaoResource & { name: string; description: string };
+
+const toRow = (resource: CacaoResource): Row => ({
+  ...resource,
   name: resourceName(resource),
   description: resource.object.description ?? "",
-  version: resource.version,
-  oldest_version: resource.version,
-  modified: resource.modified,
 });
 
 type Dialog =
@@ -58,7 +56,10 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [dialog, setDialog] = useState<Dialog>();
-  const close = () => setDialog(undefined);
+  const close = () => {
+    setDialog(undefined);
+    remove.reset();
+  };
   const noun = kind === "target" ? "targets" : "authentication";
   const label = kind === "target" ? "Targets" : "Authentication";
   const writePermission =
@@ -84,10 +85,6 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
         `${kind === "target" ? "Target" : "Authentication"} deleted`,
       );
     },
-    onError: (error: Error) =>
-      toast.error(formatErrorForToast(error, "Could not delete the resource"), {
-        duration: 8000,
-      }),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -104,20 +101,22 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
       ...(type ? [type] : []),
     ]),
   ].sort();
-  const rows = (query.data ?? []).filter(
-    (item) =>
-      (!type || item.object.type === type) &&
-      matchesSearch(
-        search,
-        resourceName(item),
-        item.object.id,
-        item.object.type,
-        item.object.description ?? "",
-      ),
-  );
-  const columns = useMemo<ColumnDef<CacaoResource>[]>(
+  const rows = (query.data ?? [])
+    .filter(
+      (item) =>
+        (!type || item.object.type === type) &&
+        matchesSearch(
+          search,
+          resourceName(item),
+          item.object.id,
+          item.object.type,
+          item.object.description ?? "",
+        ),
+    )
+    .map(toRow);
+  const columns = useMemo<ColumnDef<Row>[]>(
     () => [
-      nameColumn(130, toSummary),
+      nameColumn(130),
       {
         id: "type",
         header: "Type",
@@ -129,9 +128,9 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
           </Badge>
         ),
       },
-      descriptionColumn(200, toSummary),
-      versionColumn(80, toSummary),
-      modifiedColumn(110, toSummary),
+      descriptionColumn(200),
+      versionColumn(80),
+      modifiedColumn(110),
       {
         id: "modified_by",
         header: "Modified by",
@@ -150,7 +149,7 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
         enableSorting: false,
         cell: ({ row }) => {
           const resource = row.original;
-          const name = resourceName(resource);
+          const name = resource.name;
           return (
             <RowActions>
               <Button
@@ -269,6 +268,7 @@ export const CacaoResourcesPage = ({ kind }: { kind: CacaoResourceKind }) => {
         $confirmLabel="Delete"
         $confirmVariant={ThemeVariant.Error}
         $isPending={remove.isPending}
+        $error={remove.error?.message}
         $onCancel={close}
         $onConfirm={() =>
           activeResource && remove.mutate(activeResource.object.id)

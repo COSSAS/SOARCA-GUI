@@ -2,10 +2,13 @@ import { loginUrl } from "@/auth/login";
 import { getAccessToken, isSigningOut } from "@/auth/oidc";
 import { ErrorResponse } from "@/types";
 
+const genericErrorMessage =
+  "The request couldn't be completed. Please try again.";
+
 const statusMessages: Partial<Record<number, string>> = {
   401: "Please sign in again.",
-  403: "You do not have access to this resource.",
-  429: "Too many requests. Wait a moment and try again.",
+  403: "You don't have permission to do this.",
+  404: "This item isn't available.",
 };
 
 // A signed-out user gets 401 here, which is not an expired session.
@@ -57,8 +60,7 @@ export async function requestFromApi<T>(
     throw new ApiError(0, {
       status: 0,
       "original-call": url,
-      message:
-        "Could not connect to SOARCA. Check your connection and try again.",
+      message: "Could not connect. Check your connection and try again.",
     });
   }
   if (res.ok && (!readBody || res.status === 204 || res.status === 205)) {
@@ -72,7 +74,7 @@ export async function requestFromApi<T>(
       throw new ApiError(502, {
         status: 502,
         "original-call": url,
-        message: "SOARCA returned an unreadable response. Please try again.",
+        message: genericErrorMessage,
       });
     }
   }
@@ -81,17 +83,7 @@ export async function requestFromApi<T>(
   if (res.status === 401 && url !== PRINCIPAL_URL) {
     redirectToLogin("expired");
   }
-  const details = (typeof body === "object" && body) || {};
-  const serverMessage =
-    "message" in details && typeof details.message === "string"
-      ? details.message
-      : undefined;
-  const message =
-    res.status >= 500
-      ? "SOARCA could not complete the request. Please try again later."
-      : statusMessages[res.status] ||
-        serverMessage ||
-        "The request could not be completed. Please try again.";
+  const message = statusMessages[res.status] || genericErrorMessage;
   throw new ApiError(
     res.status,
     { "original-call": url, status: res.status, message },

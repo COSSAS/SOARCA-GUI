@@ -17,8 +17,7 @@ export const STATUS_LABELS: Record<ReferenceStatus, string> = {
 export const STATUS_HINTS: Record<ReferenceStatus, string> = {
   ok: "The value can be read.",
   missing: "The source or the pinned version does not exist.",
-  deleted:
-    "This version was deleted. It can still be restored in the secret backend.",
+  deleted: "This version was deleted and can still be restored.",
   destroyed: "This version was destroyed and cannot be restored.",
   invalid: "SOARCA cannot read this secret.",
   type_mismatch: "The source type does not match the expected type.",

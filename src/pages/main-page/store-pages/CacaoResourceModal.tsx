@@ -20,12 +20,11 @@ import {
   FormLabel,
   Input,
   Modal,
-  NotificationCard,
+  Notice,
   QueryError,
   RequiredMark,
   SearchSelect,
   Spinner,
-  Text,
   ThemeSize,
   ThemeVariant,
 } from "@/components";
@@ -259,17 +258,16 @@ const ResourceEditor = ({
       >
         <Modal.Body>
           {mutation.error && (
-            <NotificationCard $variant={ThemeVariant.Error} role="alert">
-              <Text>
-                {partialSave
+            <Notice
+              variant={ThemeVariant.Error}
+              message={
+                partialSave
                   ? `Part of your changes were saved, but the next step failed: ${mutation.error.message}`
-                  : mutation.error.message}
-              </Text>
-            </NotificationCard>
+                  : mutation.error.message
+              }
+            />
           )}
-          {canMap && (!isTarget || Object.keys(fields).length > 0) && (
-            <ResourceSourceFeedback />
-          )}
+          {editable && <ResourceSourceFeedback target={isTarget} />}
           {editable ? (
             <>
               {textInput("name", "Name")}

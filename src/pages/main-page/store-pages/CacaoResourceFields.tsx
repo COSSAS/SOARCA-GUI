@@ -14,14 +14,12 @@ import {
   FormGroup,
   FormLabel,
   Input,
-  NotificationCard,
   ReferenceStatusText,
   RequiredMark,
   SearchSelect,
   STATUS_HINTS,
   Text,
   ThemeSize,
-  ThemeVariant,
 } from "@/components";
 import type {
   AgentTarget,
@@ -403,13 +401,6 @@ export const TargetFields = (props: FieldsProps) => {
             }))
           }
         />
-        {auth.isLoadingError && (
-          <NotificationCard $variant={ThemeVariant.Error} role="alert">
-            <Text>
-              Could not load stored authentication. Try reopening this dialog.
-            </Text>
-          </NotificationCard>
-        )}
       </FormGroup>
     </>
   );

@@ -1,19 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { storeQueries } from "@/api/storeQueries";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
 import { sourceLabel } from "@/cacaoResources";
 import {
-  Button,
   FormLabel,
-  NotificationCard,
+  Notice,
   ReferenceStatusText,
   SearchSelect,
   STATUS_HINTS,
-  Text,
   ThemeSize,
-  ThemeVariant,
 } from "@/components";
 import type { MappingSource, ReferenceStatus } from "@/types";
 
@@ -60,36 +57,55 @@ export const useResourceSources = (type?: string) => {
   return { canRead, variables, secrets, options };
 };
 
-export const ResourceSourceFeedback = () => {
-  const { variables, secrets } = useResourceSources();
+type Lookup = {
+  /** Plural, for example `secrets`. */
+  label: string;
+  query: Pick<
+    UseQueryResult<unknown, Error>,
+    "isLoadingError" | "isFetching" | "refetch"
+  >;
+};
+
+/** One card for the lists a form could not load, placed at the top of the form. */
+export const LookupError = ({ lookups }: { lookups: Lookup[] }) => {
+  const failed = lookups.filter((lookup) => lookup.query.isLoadingError);
+  if (failed.length === 0) return null;
   return (
-    <>
-      {(variables.isLoadingError || secrets.isLoadingError) && (
-        <NotificationCard $variant={ThemeVariant.Error} role="alert">
-          <Text>
-            Could not load{" "}
-            {[
-              variables.isLoadingError && "stored variables",
-              secrets.isLoadingError && "secrets",
-            ]
-              .filter(Boolean)
-              .join(" and ")}
-            .
-          </Text>
-          <Button
-            $size={ThemeSize.Small}
-            $ghost
-            disabled={variables.isFetching || secrets.isFetching}
-            onClick={() => {
-              if (variables.isLoadingError) void variables.refetch();
-              if (secrets.isLoadingError) void secrets.refetch();
-            }}
-          >
-            Try again
-          </Button>
-        </NotificationCard>
-      )}
-    </>
+    <Notice
+      message={`Could not load ${failed.map((lookup) => lookup.label).join(" and ")}.`}
+      retrying={failed.some((lookup) => lookup.query.isFetching)}
+      onRetry={() => {
+        for (const lookup of failed) void lookup.query.refetch();
+      }}
+    />
+  );
+};
+
+export const sourceLookups = ({
+  variables,
+  secrets,
+}: Pick<ReturnType<typeof useResourceSources>, "variables" | "secrets">) => [
+  { label: "stored variables", query: variables },
+  { label: "secrets", query: secrets },
+];
+
+/** The lookup errors of the CACAO resource form. Targets also list the stored authentication. */
+export const ResourceSourceFeedback = ({ target }: { target: boolean }) => {
+  const { can } = useAuth();
+  const sources = useResourceSources();
+  const authentication = useQuery({
+    ...storeQueries.cacaoResources("authentication-info"),
+    enabled: target && can(Permissions.AuthenticationInfoRead),
+  });
+  return (
+    <LookupError
+      lookups={[
+        ...sourceLookups(sources),
+        ...(target
+          ? [{ label: "stored authentication", query: authentication }]
+          : []),
+      ]}
+    />
   );
 };
 

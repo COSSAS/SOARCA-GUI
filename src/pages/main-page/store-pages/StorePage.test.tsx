@@ -8,7 +8,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import toast from "react-hot-toast";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "styled-components";
 import {
@@ -539,7 +538,6 @@ describe("Secrets and variables page", () => {
   });
 
   it("saves the description, reports a partial save, and retries only the value", async () => {
-    const toastError = vi.spyOn(toast, "error");
     const initial = variable("alpha", 2);
     const afterDesc = { ...initial, description: "new", version: 3 };
     vi.mocked(getVariables)
@@ -564,12 +562,8 @@ describe("Secrets and variables page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^The description was saved, but the value was not\. /,
-        ),
-      ),
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /^The description was saved, but the value was not\. Conflict/,
     );
     expect(updateVariableDescription).toHaveBeenCalledTimes(1);
     expect(updateVariableValue).toHaveBeenCalledWith("alpha", 2, "beta");

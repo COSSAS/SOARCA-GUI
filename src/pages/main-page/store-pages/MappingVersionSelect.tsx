@@ -3,14 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { storeQueries } from "@/api/storeQueries";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
-import {
-  Button,
-  NotificationCard,
-  SearchSelect,
-  Text,
-  ThemeSize,
-  ThemeVariant,
-} from "@/components";
+import { Notice, SearchSelect, ThemeSize } from "@/components";
 import type { MappingSource } from "@/types";
 
 export const MappingVersionSelect: React.FC<{
@@ -79,17 +72,11 @@ export const MappingVersionSelect: React.FC<{
         $loading={query.isLoading}
       />
       {query.isLoadingError && (
-        <NotificationCard $variant={ThemeVariant.Error} role="alert">
-          <Text>Could not load versions for {secretName || variableName}.</Text>
-          <Button
-            $size={ThemeSize.Small}
-            $ghost
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            Try again
-          </Button>
-        </NotificationCard>
+        <Notice
+          message={`Could not load versions for ${secretName || variableName}.`}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
       )}
     </>
   );

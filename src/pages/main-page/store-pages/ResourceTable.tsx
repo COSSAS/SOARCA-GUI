@@ -23,11 +23,11 @@ import { formatStoreDate } from "./utils";
 
 // Shared parts of the Secrets, Variables and CACAO Resource tabs.
 
-export type ResourceSummary = {
+/** What the shared columns show. Rows of every resource tab have these fields. */
+type ResourceRow = {
   name: string;
   description: string;
   version: number;
-  oldest_version: number;
   modified: string;
 };
 
@@ -111,13 +111,9 @@ export function ResourceHistory({
 }
 
 /** Toggles the history row. Hidden when only one version is kept unless `alwaysShow` is set. */
-export function HistoryButton<T extends ResourceSummary>({
-  row,
-  alwaysShow = false,
-}: {
-  row: Row<T>;
-  alwaysShow?: boolean;
-}) {
+export function HistoryButton<
+  T extends Pick<ResourceRow, "name" | "version"> & { oldest_version: number },
+>({ row, alwaysShow = false }: { row: Row<T>; alwaysShow?: boolean }) {
   const { name, version, oldest_version } = row.original;
   if (!alwaysShow && version <= oldest_version) return null;
   return (
@@ -134,35 +130,28 @@ export function HistoryButton<T extends ResourceSummary>({
   );
 }
 
-const asResource = <T,>(row: T) => row as ResourceSummary;
-
-export function nameColumn<T>(
-  size: number,
-  getResource: (row: T) => ResourceSummary = asResource,
-): ColumnDef<T> {
+export function nameColumn<T extends ResourceRow>(size: number): ColumnDef<T> {
   return {
     id: "name",
-    accessorFn: (r) => getResource(r).name,
+    accessorFn: (r) => r.name,
     size,
     header: "Name",
-    cell: ({ row }) => {
-      const { name } = getResource(row.original);
-      return <TableText title={name}>{name}</TableText>;
-    },
+    cell: ({ row }) => (
+      <TableText title={row.original.name}>{row.original.name}</TableText>
+    ),
   };
 }
 
-export function descriptionColumn<T>(
+export function descriptionColumn<T extends ResourceRow>(
   size: number,
-  getResource: (row: T) => ResourceSummary = asResource,
 ): ColumnDef<T> {
   return {
     id: "description",
-    accessorFn: (r) => getResource(r).description,
+    accessorFn: (r) => r.description,
     size,
     header: "Description",
     cell: ({ row }) => {
-      const { description } = getResource(row.original);
+      const { description } = row.original;
       return description ? (
         <TableText title={description}>{description}</TableText>
       ) : (
@@ -172,28 +161,26 @@ export function descriptionColumn<T>(
   };
 }
 
-export function versionColumn<T>(
+export function versionColumn<T extends ResourceRow>(
   size: number,
-  getResource: (row: T) => ResourceSummary = asResource,
 ): ColumnDef<T> {
   return {
     id: "version",
-    accessorFn: (r) => getResource(r).version,
+    accessorFn: (r) => r.version,
     size,
     header: "Version",
-    cell: ({ row }) => `v${getResource(row.original).version}`,
+    cell: ({ row }) => `v${row.original.version}`,
   };
 }
 
-export function modifiedColumn<T>(
+export function modifiedColumn<T extends ResourceRow>(
   size: number,
-  getResource: (row: T) => ResourceSummary = asResource,
 ): ColumnDef<T> {
   return {
     id: "modified",
-    accessorFn: (r) => getResource(r).modified,
+    accessorFn: (r) => r.modified,
     size,
     header: "Modified",
-    cell: ({ row }) => formatStoreDate(getResource(row.original).modified),
+    cell: ({ row }) => formatStoreDate(row.original.modified),
   };
 }

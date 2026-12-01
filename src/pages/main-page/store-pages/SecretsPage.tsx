@@ -33,7 +33,7 @@ const KindBadge = ({ kind }: { kind: SecretMetadata["kind"] }) =>
   kind === "invalid" ? (
     <Badge
       $variant={ThemeVariant.Error}
-      title="SOARCA cannot read this entry. Fix it in the secret backend."
+      title="SOARCA cannot read this secret."
     >
       invalid
     </Badge>

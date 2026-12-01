@@ -1,12 +1,15 @@
 import React from "react";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
+import { Notice } from "./Notice";
 import { ThemeVariant } from "./utils";
 
 export interface ConfirmDialogProps extends React.HTMLAttributes<HTMLDivElement> {
   $isOpen: boolean;
   $title: string;
   $description?: React.ReactNode;
+  /** Why the last confirm failed. Shown at the top, the dialog stays open. */
+  $error?: string;
   $confirmLabel?: string;
   $cancelLabel?: string;
   $onCancel: () => void;
@@ -35,6 +38,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   $isOpen,
   $title,
   $description,
+  $error,
   $onCancel,
   $onConfirm,
   $isPending = false,
@@ -55,7 +59,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <Modal.Title>{$title}</Modal.Title>
         <Modal.CloseButton onClick={$onCancel} disabled={$isPending} />
       </Modal.Header>
-      <Modal.Body>{$description}</Modal.Body>
+      <Modal.Body>
+        {$error && <Notice variant={ThemeVariant.Error} message={$error} />}
+        {$description}
+      </Modal.Body>
       <Modal.Footer>
         <Button
           $variant={$cancelVariant}

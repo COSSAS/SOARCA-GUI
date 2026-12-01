@@ -222,9 +222,21 @@ describe("forbidden request", () => {
 
     await expect(getPlaybooks()).rejects.toMatchObject({
       status: 403,
-      message: "You do not have access to this resource.",
+      message: "You don't have permission to do this.",
     });
     expect(location.assign).not.toHaveBeenCalled();
+  });
+
+  test("does not show the server error message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respond(500, { message: "internal database error" }),
+    );
+
+    await expect(getPlaybooks()).rejects.toMatchObject({
+      status: 500,
+      message: "The request couldn't be completed. Please try again.",
+    });
   });
 });
 

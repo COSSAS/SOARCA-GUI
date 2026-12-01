@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 import { IconX } from "@tabler/icons-react";
 import { Icon } from "./Icon";
+import { NotificationCard } from "./NotificationCard";
 import { ScrollArea } from "./ScrollArea";
 
 const Overlay = styled.dialog`
@@ -78,6 +79,10 @@ const BodyContent = styled.div`
   padding: ${({ theme }) => theme.spacing.lg};
   font: ${({ theme }) => theme.typography.body.font};
   color: ${({ theme }) => theme.colors.text.primary};
+
+  & > ${NotificationCard} {
+    margin-bottom: ${({ theme }) => theme.spacing.md};
+  }
 `;
 
 /**
