@@ -73,6 +73,8 @@ export const usePlaybookDraft = (
       mappingQuery.data === undefined &&
       !mappingError,
     error: mappingError,
+    known: !playbookId || (canRead && mappingLoaded && !mappingError),
+    retry: () => void mappingQuery.refetch(),
   };
 
   const bindings = draft?.bindings ?? mapping.saved;

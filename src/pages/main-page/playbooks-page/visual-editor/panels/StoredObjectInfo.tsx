@@ -4,13 +4,7 @@ import { storeQueries } from "@/api/storeQueries";
 import { ApiError } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
-import {
-  Link,
-  NotificationCard,
-  QueryError,
-  Text,
-  ThemeVariant,
-} from "@/components";
+import { Link, Notice, QueryError, ThemeVariant } from "@/components";
 import type { CacaoResourceKind } from "@/types";
 import { PATHS } from "@/utils";
 
@@ -35,37 +29,34 @@ export const StoredObjectInfo = ({
   });
   if (!canRead)
     return (
-      <NotificationCard $variant={ThemeVariant.Warning} role="alert">
-        <Text>
-          You do not have permission to check whether this is a stored resource.
-        </Text>
-      </NotificationCard>
+      <Notice message="You do not have permission to check whether this is a stored resource." />
     );
   if (query.error instanceof ApiError && query.error.status === 404)
     return null;
   if (query.isLoading) return null;
   if (query.isError)
     return (
-      <NotificationCard $variant={ThemeVariant.Error} role="alert">
-        <QueryError
-          query={query}
-          fallback="Could not check the stored resource."
-        />
-      </NotificationCard>
+      <QueryError
+        query={query}
+        fallback="Could not check the stored resource."
+      />
     );
   if (!query.isSuccess) return null;
   return (
-    <NotificationCard $variant={ThemeVariant.Primary}>
-      <Text>
-        This is a stored {kind === "target" ? "target" : "authentication"}.
-        SOARCA uses the stored version and its field mappings when the playbook
-        runs.{" "}
-        <Link
-          $to={kind === "target" ? PATHS.TARGETS : PATHS.AUTHENTICATION_INFO}
-        >
-          Open Resources
-        </Link>
-      </Text>
-    </NotificationCard>
+    <Notice
+      variant={ThemeVariant.Primary}
+      message={
+        <>
+          This is a stored {kind === "target" ? "target" : "authentication"}.
+          SOARCA uses the stored version and its field mappings when the
+          playbook runs.{" "}
+          <Link
+            $to={kind === "target" ? PATHS.TARGETS : PATHS.AUTHENTICATION_INFO}
+          >
+            Open Resources
+          </Link>
+        </>
+      }
+    />
   );
 };

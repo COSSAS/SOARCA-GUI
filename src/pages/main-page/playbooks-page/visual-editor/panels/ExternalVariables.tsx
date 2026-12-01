@@ -7,6 +7,7 @@ import { storeQueries } from "@/api/storeQueries";
 import {
   FormGroup,
   IconButton,
+  Notice,
   ReferenceStatusText,
   Spinner,
   STATUS_HINTS,
@@ -25,7 +26,6 @@ import {
   RowActions,
   type EntryColumn,
 } from "./EntryTable";
-import { FieldMessage } from "./Panel.styles";
 import { InfoPopover } from "./panelSections";
 import { ResourceSourceModal } from "./ResourceSourceModal";
 import { useWorkspace } from "../../workspace/workspaceContext";
@@ -126,8 +126,9 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
     },
   ];
 
+  // Until the mapping is known a row may have a source that would stay behind.
   const canRemove = (row: Row) =>
-    mapping.canEdit || isNew || (mapping.canRead && !row.source);
+    mapping.canEdit || isNew || (mapping.known && !row.source);
 
   return (
     <FormGroup>
@@ -164,7 +165,9 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
       >
         External variables
       </ListHeading>
-      {mapping.error && <FieldMessage $blocking>{mapping.error}</FieldMessage>}
+      {mapping.error && (
+        <Notice message={mapping.error} onRetry={mapping.retry} />
+      )}
       <EntryTable
         labelId={labelId}
         rows={rows}

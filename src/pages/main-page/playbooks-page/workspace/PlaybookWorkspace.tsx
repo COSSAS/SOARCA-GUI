@@ -8,6 +8,7 @@ import {
   Button,
   ConfirmDialog,
   Icon,
+  Notice,
   Spacer,
   Text,
   ThemeVariant,
@@ -55,7 +56,7 @@ type Props = {
   initialEditing?: boolean;
   /** The playbook has not been created yet. */
   isNew?: boolean;
-  /** Rejects when the save fails. The caller shows the error. */
+  /** Rejects when the save fails. The workspace shows the error. */
   onSave: (playbook: Playbook, mapping: MappingDraft) => Promise<unknown>;
   /** Called after a save or a cancel has ended edit mode. */
   onDone?: () => void;
@@ -76,6 +77,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
   const draft = usePlaybookDraft(base, baseSpec, { initialEditing, isNew });
   const { editing, playbook, bindings, dirty, edit } = draft;
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
   const [confirm, setConfirm] = useState<Confirm>();
   const state = useWorkspaceState(
     base.workflow_start ? [base.workflow_start] : [],
@@ -103,6 +105,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
   const warnings = issues.filter((issue) => !issue.blocking).length;
 
   const leaveEditing = () => {
+    setSaveError(undefined);
     draft.stop();
     onDone?.();
   };
@@ -128,11 +131,15 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
       return;
     }
     setSaving(true);
+    setSaveError(undefined);
     try {
       await onSave(toSave, draft.mappingDraft());
       leaveEditing();
-    } catch {
-      // onSave shows the error, and the draft stays for a retry.
+    } catch (error) {
+      // The draft stays for a retry.
+      setSaveError(
+        error instanceof Error ? error.message : "Could not save the playbook.",
+      );
     } finally {
       setSaving(false);
     }
@@ -217,6 +224,9 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
             )}
           </Spacer>
         </DetailHeader>
+        {editing && saveError && (
+          <Notice variant={ThemeVariant.Error} message={saveError} />
+        )}
         <WorkspacePanels
           playbook={playbook}
           spec={spec}

@@ -164,6 +164,8 @@ export const StepPanel: React.FC<StepPanelProps> = ({
         tab,
         issues,
         readOnly: !workspace.editing,
+        jsonDrafts: workspace.jsonDrafts,
+        setJsonDraft: workspace.setJsonDraft,
       }}
       tabs={tabs}
       onSelectTab={onSelectTab}

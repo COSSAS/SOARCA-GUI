@@ -114,6 +114,8 @@ export const PlaybookPanel: React.FC<PlaybookPanelProps> = ({
         tab,
         issues,
         readOnly: !workspace.editing,
+        jsonDrafts: workspace.jsonDrafts,
+        setJsonDraft: workspace.setJsonDraft,
       }}
       tabs={PLAYBOOK_TABS}
       onSelectTab={onSelectTab}

@@ -276,9 +276,7 @@ describe("RunPlaybookModal", () => {
     });
     renderModal(true, noVarsPlaybook);
     expect(
-      await screen.findByText(
-        /SOARCA reports that this playbook is not ready to run/,
-      ),
+      await screen.findByText(/This playbook isn't ready to run/),
     ).toBeTruthy();
     expect(runButton("Run playbook").disabled).toBe(true);
   });

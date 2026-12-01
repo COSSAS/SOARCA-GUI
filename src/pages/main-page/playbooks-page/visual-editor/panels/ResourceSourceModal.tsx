@@ -12,6 +12,7 @@ import {
   IconButton,
   Input,
   Modal,
+  Notice,
   RequiredMark,
   SearchSelect,
   ThemeSize,
@@ -20,8 +21,9 @@ import {
 import type { MappingSource } from "@/types";
 import { MappingVersionSelect } from "@/pages/main-page/store-pages/MappingVersionSelect";
 import {
+  LookupError,
   sourceFromValue,
-  SourceLoadError,
+  sourceLookups,
   sourceValue,
   useResourceSources,
 } from "@/pages/main-page/store-pages/ResourceSourceSelect";
@@ -31,7 +33,7 @@ import {
   generatedPlaybookVariableName,
   isLegalPlaybookVariableName,
 } from "../model/resourceNames";
-import { FieldMessage, Hint } from "./Panel.styles";
+import { Hint } from "./Panel.styles";
 
 const SourceRow = styled.div`
   display: flex;
@@ -139,6 +141,8 @@ export const ResourceSourceModal: React.FC<Props> = ({
           }}
         >
           <Modal.Body>
+            {error && <Notice variant={ThemeVariant.Error} message={error} />}
+            <LookupError lookups={sourceLookups({ variables, secrets })} />
             <FormGroup>
               <FormLabel htmlFor={sourceId}>
                 Variable or secret{!declaration && <RequiredMark />}
@@ -168,7 +172,6 @@ export const ResourceSourceModal: React.FC<Props> = ({
                   />
                 )}
               </SourceRow>
-              <SourceLoadError variables={variables} secrets={secrets} />
               {type && source && "secret" in source && type !== "string" && (
                 <Hint>
                   A secret is text and may not work with a {type} declaration.
@@ -199,7 +202,6 @@ export const ResourceSourceModal: React.FC<Props> = ({
                 <MappingVersionSelect source={source} onChange={setSource} />
               </FormGroup>
             )}
-            {error && <FieldMessage $blocking>{error}</FieldMessage>}
           </Modal.Body>
           <Modal.Footer>
             <Button

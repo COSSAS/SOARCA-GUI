@@ -20,6 +20,9 @@ type MappingAccess = {
   canEdit: boolean;
   loading: boolean;
   error?: string;
+  /** The saved mapping is loaded, so a variable without a binding really has no source. */
+  known: boolean;
+  retry: () => void;
 };
 
 /** What the playbook and step panels share. */

@@ -11,7 +11,6 @@ import {
   PanelTabScroll,
 } from "./Panel.styles";
 import { usePanelForm } from "./panelForm";
-import { useWorkspace } from "../../workspace/workspaceContext";
 
 /** The content of the active tab. It scrolls below the tabs. */
 export const PanelTabContent = ({ children }: { children: ReactNode }) => (
@@ -34,8 +33,13 @@ type PanelTabsProps = {
 
 /** Tab bar of a properties panel. Each tab shows how many problems it has. */
 export const PanelTabs: React.FC<PanelTabsProps> = ({ tabs, onSelectTab }) => {
-  const { playbook, ownerId, tab: activeTab, issues } = usePanelForm();
-  const { jsonDrafts } = useWorkspace();
+  const {
+    playbook,
+    ownerId,
+    tab: activeTab,
+    issues,
+    jsonDrafts,
+  } = usePanelForm();
   const invalidDrafts = getInvalidDrafts(jsonDrafts, playbook).filter(
     (draft) => draft.ownerId === ownerId,
   );

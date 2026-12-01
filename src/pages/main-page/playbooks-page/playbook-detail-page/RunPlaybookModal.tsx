@@ -4,14 +4,14 @@ import toast from "react-hot-toast";
 
 import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
-import { ApiError, formatErrorForToast } from "@/api/utils";
+import { ApiError } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
 import { getExternalVariables, sourceLabel } from "@/cacaoResources";
 import {
   Button,
   Modal,
-  NotificationCard,
+  Notice,
   QueryError,
   ReferenceStatusBadge,
   Spinner,
@@ -112,11 +112,8 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
       onSuccess(data);
       onClose();
     },
-    onError: (err: Error) => {
-      if (!rejection(err))
-        toast.error(formatErrorForToast(err, "Failed to trigger playbook"));
-    },
   });
+
   const rejected = rejection(mutation.error);
   const close = () => !mutation.isPending && onClose();
   const blocked =
@@ -133,26 +130,28 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
       </Modal.Header>
       <Modal.Body>
         {(rejected || problems.length > 0 || unreadyWithoutDetails) && (
-          <NotificationCard $variant={ThemeVariant.Error} role="alert">
-            <Text>
-              {rejected
-                ? "SOARCA rejected this run because the playbook is not ready."
-                : "SOARCA reports that this playbook is not ready to run."}
-            </Text>
+          <Notice
+            variant={ThemeVariant.Error}
+            message="This playbook isn't ready to run."
+          >
             {(rejected ? resolveProblems(rejected) : problems).map(
               (problem) => (
                 <Text key={problem}>{problem}</Text>
               ),
             )}
-          </NotificationCard>
+          </Notice>
+        )}
+        {mutation.error && !rejected && (
+          <Notice
+            variant={ThemeVariant.Error}
+            message={mutation.error.message}
+          />
         )}
         {resolveFailed && (
-          <NotificationCard $variant={ThemeVariant.Error}>
-            <QueryError
-              query={resolve}
-              fallback="Could not check the playbook's stored resources."
-            />
-          </NotificationCard>
+          <QueryError
+            query={resolve}
+            fallback="Could not check the playbook's stored resources."
+          />
         )}
         {checking ? (
           <Spinner />

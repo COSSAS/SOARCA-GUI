@@ -14,11 +14,10 @@ import {
   FormLabel,
   IconButton,
   Modal,
-  NotificationCard,
+  Notice,
   QueryError,
   RequiredMark,
   SearchSelect,
-  Text,
   ThemeSize,
   ThemeVariant,
 } from "@/components";
@@ -96,6 +95,10 @@ const Picker = ({
         <Modal.CloseButton onClick={close} disabled={mutation.isPending} />
       </Modal.Header>
       <Modal.Body>
+        {query.isError && (
+          <QueryError query={query} fallback={`Could not load ${noun}.`} />
+        )}
+        {error && <Notice variant={ThemeVariant.Error} message={error} />}
         <FormGroup>
           <FormLabel htmlFor={id}>
             Stored {noun}
@@ -120,20 +123,6 @@ const Picker = ({
             $emptyMessage={`No stored ${noun} found`}
           />
         </FormGroup>
-        <Text>
-          The playbook keeps a copy. SOARCA uses the stored object and its
-          mappings when it runs.
-        </Text>
-        {query.isError && (
-          <NotificationCard $variant={ThemeVariant.Error}>
-            <QueryError query={query} fallback={`Could not load ${noun}.`} />
-          </NotificationCard>
-        )}
-        {error && (
-          <NotificationCard $variant={ThemeVariant.Error}>
-            <Text>{error}</Text>
-          </NotificationCard>
-        )}
       </Modal.Body>
       <Modal.Footer>
         <Button

@@ -81,6 +81,12 @@ const renderEditor = (
   editing: boolean,
   change = vi.fn(),
   canEditMapping = true,
+  mappingState: Partial<{
+    known: boolean;
+    loading: boolean;
+    error: string;
+    retry: () => void;
+  }> = {},
 ) =>
   render(
     <QueryClientProvider
@@ -109,6 +115,9 @@ const renderEditor = (
                 canRead: true,
                 canEdit: canEditMapping,
                 loading: false,
+                known: true,
+                retry: vi.fn(),
+                ...mappingState,
               },
               change,
               jsonDrafts: {},
@@ -123,6 +132,8 @@ const renderEditor = (
                 tab: "variables",
                 issues: [],
                 readOnly: !editing,
+                jsonDrafts: {},
+                setJsonDraft: vi.fn(),
               }}
             >
               <ExternalVariables playbook={playbook} fields={variableFields} />
@@ -378,5 +389,51 @@ describe("ExternalVariables", () => {
       screen.getByRole("button", { name: "Edit external variable __token__" }),
     );
     expect(screen.queryByRole("checkbox", { name: "External" })).toBeNull();
+  });
+
+  it.each([
+    ["loading", { known: false, loading: true }],
+    [
+      "failed",
+      { known: false, error: "Could not load stored resource mappings." },
+    ],
+  ])(
+    "keeps a variable that may have a source while the mapping is %s",
+    (_, mappingState) => {
+      const playbook: Playbook = {
+        ...createEmptyPlaybook("cacao-2.0"),
+        playbook_variables: { __token__: { type: "string", external: true } },
+      };
+      renderEditor(playbook, {}, true, vi.fn(), false, mappingState);
+      expect(
+        screen.queryByRole("button", {
+          name: "Remove external variable __token__",
+        }),
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Edit external variable __token__",
+        }),
+      );
+      expect(screen.queryByRole("checkbox", { name: "External" })).toBeNull();
+    },
+  );
+
+  it("shows a failed mapping load as a warning with a retry", () => {
+    const retry = vi.fn();
+    const playbook: Playbook = {
+      ...createEmptyPlaybook("cacao-2.0"),
+      playbook_variables: { __token__: { type: "string", external: true } },
+    };
+    renderEditor(playbook, {}, true, vi.fn(), false, {
+      known: false,
+      error: "Could not load stored resource mappings.",
+      retry,
+    });
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Could not load stored resource mappings.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalled();
   });
 });

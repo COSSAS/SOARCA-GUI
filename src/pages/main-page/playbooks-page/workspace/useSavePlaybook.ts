@@ -6,7 +6,6 @@ import { playbookQueries } from "@/api/playbookQueries";
 import { createPlaybook, updatePlaybook } from "@/api/playbooks";
 import { deletePlaybookMapping, savePlaybookMapping } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
-import { ApiError, formatErrorForToast } from "@/api/utils";
 import type { MappingSource, Playbook } from "@/types";
 
 export type MappingDraft = {
@@ -62,15 +61,6 @@ export const useSavePlaybook = (playbookId?: string) => {
           : "Playbook updated successfully!",
       );
     },
-    onError: (error: Error) =>
-      toast.error(
-        error instanceof ApiError
-          ? formatErrorForToast(
-              error,
-              isNew ? "Failed to create playbook" : "Failed to update playbook",
-            )
-          : error.message,
-      ),
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: playbookQueries.list().queryKey,

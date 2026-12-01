@@ -72,11 +72,17 @@ const renderFields = (
           editing: !readOnly,
           isNew: false,
           bindings: {},
-          mapping: { canRead: true, canEdit: true, loading: false },
+          mapping: {
+            canRead: true,
+            canEdit: true,
+            loading: false,
+            known: true,
+            retry: vi.fn(),
+          },
           change: vi.fn(),
           jsonDrafts: {},
           issues: [],
-          setJsonDraft,
+          setJsonDraft: vi.fn(),
         }}
       >
         <PanelFormContext
@@ -86,6 +92,8 @@ const renderFields = (
             tab: "overview",
             issues: [],
             readOnly,
+            jsonDrafts: {},
+            setJsonDraft,
           }}
         >
           {shown.map((field) => (

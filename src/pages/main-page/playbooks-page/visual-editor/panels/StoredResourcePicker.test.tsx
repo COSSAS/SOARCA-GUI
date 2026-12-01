@@ -88,7 +88,13 @@ const renderPicker = (permissions: Permission[], draft = playbook) => {
               editing: true,
               isNew: false,
               bindings: {},
-              mapping: { canRead: true, canEdit: true, loading: false },
+              mapping: {
+                canRead: true,
+                canEdit: true,
+                loading: false,
+                known: true,
+                retry: vi.fn(),
+              },
               issues: [],
               change,
               jsonDrafts: {},
@@ -102,6 +108,8 @@ const renderPicker = (permissions: Permission[], draft = playbook) => {
                 tab: "resources",
                 issues: [],
                 readOnly: false,
+                jsonDrafts: {},
+                setJsonDraft: vi.fn(),
               }}
             >
               <StoredResourceButton kind="target" />

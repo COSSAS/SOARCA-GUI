@@ -5,7 +5,6 @@ import { CodeEditor, FormGroup, FormLabel } from "@/components";
 import { FieldMessage, SectionHeading } from "./Panel.styles";
 import { InfoPopover } from "./panelSections";
 import { usePanelForm } from "./panelForm";
-import { useWorkspace } from "../../workspace/workspaceContext";
 
 type JsonFieldsEditorProps = {
   label: string;
@@ -46,8 +45,13 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   onChange,
 }) => {
   const id = useId();
-  const { ownerId, tab, readOnly } = usePanelForm();
-  const { jsonDrafts, setJsonDraft: setDraft } = useWorkspace();
+  const {
+    ownerId,
+    tab,
+    readOnly,
+    jsonDrafts,
+    setJsonDraft: setDraft,
+  } = usePanelForm();
   const draftId = `${ownerId}/${path}`;
   const draft = jsonDrafts[draftId];
   const error = draft?.error;

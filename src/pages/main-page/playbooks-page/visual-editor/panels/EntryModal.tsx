@@ -25,10 +25,6 @@ import type { JsonDraft } from "./jsonDrafts";
 import { FieldMessage, Hint } from "./Panel.styles";
 import { PanelFormContext, usePanelForm } from "./panelForm";
 import { StoredObjectInfo } from "./StoredObjectInfo";
-import {
-  useWorkspace,
-  WorkspaceContext,
-} from "../../workspace/workspaceContext";
 
 type EntryModalProps = {
   title: string;
@@ -66,7 +62,6 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   onClose,
 }) => {
   const form = usePanelForm();
-  const workspace = useWorkspace();
   // JSON typed here belongs to this copy, so closing the modal drops it.
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, JsonDraft>>({});
   const nameId = useId();
@@ -135,86 +130,80 @@ export const EntryModal: React.FC<EntryModalProps> = ({
         <Modal.Body>
           {stored && <StoredObjectInfo kind={stored.kind} id={stored.id} />}
           {/* Only this form's own checks show, so a message never points at the saved value. */}
-          <WorkspaceContext
+          <PanelFormContext
             value={{
-              ...workspace,
+              ...form,
+              readOnly,
+              issues: submitted ? [...warnings, ...blocking] : warnings,
               jsonDrafts,
               setJsonDraft: (draftId, next) =>
                 setJsonDrafts((current) => ({ ...current, [draftId]: next })),
             }}
           >
-            <PanelFormContext
-              value={{
-                ...form,
-                readOnly,
-                issues: submitted ? [...warnings, ...blocking] : warnings,
-              }}
-            >
-              {name && (
-                <FormGroup>
-                  <FormLabel htmlFor={nameId}>
-                    Name
-                    <RequiredMark />
-                  </FormLabel>
-                  <Input
-                    id={nameId}
-                    aria-required="true"
-                    $size={ThemeSize.Small}
-                    value={nameText}
-                    autoFocus
-                    onChange={(e) => setNameText(e.target.value)}
-                  />
-                  {id && <Hint>Used in the playbook as {id}</Hint>}
-                  {submitted && nameError && (
-                    <FieldMessage $blocking>{nameError}</FieldMessage>
-                  )}
-                </FormGroup>
-              )}
-              {visibleFields.map((entryField) => {
-                const rawValue = draft[entryField.key];
-                const b64Key = B64_FALLBACKS[entryField.key];
-                const displayValue =
-                  readOnly &&
-                  rawValue === undefined &&
-                  b64Key &&
-                  typeof draft[b64Key] === "string"
-                    ? (decodeBase64(draft[b64Key]) ?? rawValue)
-                    : rawValue;
-                return (
-                  <FieldInput
-                    key={entryField.key}
-                    field={entryField}
-                    value={displayValue}
-                    path={`${path}.${entryField.key}`}
-                    entryType={entryType}
-                    required={isRequired(entryField, draft.type, draft)}
-                    onChange={(next) =>
-                      setDraft((current) =>
-                        setField(current, entryField.key, next),
-                      )
-                    }
-                  />
-                );
-              })}
-              {(!readOnly || Object.keys(otherFields).length > 0) && (
-                <JsonFieldsEditor
-                  label="Other fields"
-                  hint={
-                    readOnly
-                      ? undefined
-                      : "Fields not covered by the form are preserved here."
-                  }
-                  path={otherFieldsPath}
-                  value={otherFields}
-                  onChange={(extra) =>
+            {name && (
+              <FormGroup>
+                <FormLabel htmlFor={nameId}>
+                  Name
+                  <RequiredMark />
+                </FormLabel>
+                <Input
+                  id={nameId}
+                  aria-required="true"
+                  $size={ThemeSize.Small}
+                  value={nameText}
+                  autoFocus
+                  onChange={(e) => setNameText(e.target.value)}
+                />
+                {id && <Hint>Used in the playbook as {id}</Hint>}
+                {submitted && nameError && (
+                  <FieldMessage $blocking>{nameError}</FieldMessage>
+                )}
+              </FormGroup>
+            )}
+            {visibleFields.map((entryField) => {
+              const rawValue = draft[entryField.key];
+              const b64Key = B64_FALLBACKS[entryField.key];
+              const displayValue =
+                readOnly &&
+                rawValue === undefined &&
+                b64Key &&
+                typeof draft[b64Key] === "string"
+                  ? (decodeBase64(draft[b64Key]) ?? rawValue)
+                  : rawValue;
+              return (
+                <FieldInput
+                  key={entryField.key}
+                  field={entryField}
+                  value={displayValue}
+                  path={`${path}.${entryField.key}`}
+                  entryType={entryType}
+                  required={isRequired(entryField, draft.type, draft)}
+                  onChange={(next) =>
                     setDraft((current) =>
-                      setExtraFields(current, ownedKeys, extra),
+                      setField(current, entryField.key, next),
                     )
                   }
                 />
-              )}
-            </PanelFormContext>
-          </WorkspaceContext>
+              );
+            })}
+            {(!readOnly || Object.keys(otherFields).length > 0) && (
+              <JsonFieldsEditor
+                label="Other fields"
+                hint={
+                  readOnly
+                    ? undefined
+                    : "Fields not covered by the form are preserved here."
+                }
+                path={otherFieldsPath}
+                value={otherFields}
+                onChange={(extra) =>
+                  setDraft((current) =>
+                    setExtraFields(current, ownedKeys, extra),
+                  )
+                }
+              />
+            )}
+          </PanelFormContext>
         </Modal.Body>
         <Modal.Footer>
           <Button

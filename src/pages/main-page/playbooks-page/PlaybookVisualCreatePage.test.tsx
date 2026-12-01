@@ -8,7 +8,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import toast from "react-hot-toast";
 
 import { createPlaybook, updatePlaybook } from "@/api/playbooks";
 import { savePlaybookMapping } from "@/api/store";
@@ -17,6 +16,7 @@ import type { Playbook } from "@/types";
 import { PlaybookVisualCreatePage } from "./PlaybookVisualCreatePage";
 
 const navigate = vi.fn();
+const saveFailed = vi.fn();
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
@@ -47,7 +47,7 @@ vi.mock("./workspace/PlaybookWorkspace", () => ({
           variables: { __token__: { secret: "jira-token" } },
           version: 0,
           changed: true,
-        }).then(onDone, () => {})
+        }).then(onDone, saveFailed)
       }
     >
       Save
@@ -82,8 +82,8 @@ describe("PlaybookVisualCreatePage", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(vi.mocked(toast.error).mock.calls[0][0]).toContain(
+    await waitFor(() => expect(saveFailed).toHaveBeenCalled());
+    expect((saveFailed.mock.calls[0][0] as Error).message).toContain(
       "playbook was saved, but its resource mappings were not",
     );
     expect(navigate).not.toHaveBeenCalled();

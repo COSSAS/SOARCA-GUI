@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { SearchSelectOption } from "@/components";
 import type { Playbook, Step } from "@/types";
 
+import type { JsonDraft } from "./jsonDrafts";
 import type { Issue } from "../model/rules";
 import { getReferenceOptions } from "../model/references";
 import type { PanelTab, ReferenceSource } from "../model/specs";
@@ -18,6 +19,9 @@ export type PanelForm = {
   issues: Issue[];
   /** Fields show their values instead of inputs. */
   readOnly: boolean;
+  /** JSON text that does not parse yet, by draft id. */
+  jsonDrafts: Record<string, JsonDraft>;
+  setJsonDraft: (id: string, draft: JsonDraft) => void;
 };
 
 export const PanelFormContext = createContext<PanelForm | undefined>(undefined);
