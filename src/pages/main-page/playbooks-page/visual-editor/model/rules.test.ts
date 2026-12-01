@@ -270,6 +270,22 @@ describe("getAllIssues", () => {
     );
   });
 
+  it("allows a single empty placeholder address used by stored mapped targets", () => {
+    const withMappedTarget = {
+      ...valid,
+      target_definitions: {
+        "http-api--1": {
+          type: "http-api",
+          name: "Stored API",
+          address: { url: [""] },
+        },
+      },
+    } as Playbook;
+    expect(
+      findSaveBlocker(getAllIssues(withMappedTarget, cacao20), []),
+    ).toBeUndefined();
+  });
+
   it("blocks saving while a JSON box has invalid JSON", () => {
     expect(
       findSaveBlocker(getAllIssues(valid, cacao20), [

@@ -222,7 +222,7 @@ describe("RunPlaybookModal", () => {
       }),
     );
     renderModal();
-    expect(await screen.findByText("__token__: missing")).toBeTruthy();
+    expect(await screen.findByText("__token__: Missing")).toBeTruthy();
     expect(runButton("Run with variables").disabled).toBe(true);
     expect(runButton("Run without variables").disabled).toBe(true);
   });
@@ -256,10 +256,48 @@ describe("RunPlaybookModal", () => {
       expect(runButton("Run with variables").disabled).toBe(false),
     );
     fireEvent.click(runButton("Run with variables"));
-    expect(await screen.findByText("__token__: deleted")).toBeTruthy();
+    expect(await screen.findByText("__token__: Deleted")).toBeTruthy();
     expect(screen.getByText("Nothing fills: __host__")).toBeTruthy();
     expect(screen.getByText("auth--1: incomplete")).toBeTruthy();
-    expect(screen.getByText("auth--1 password: missing")).toBeTruthy();
-    expect(screen.getByText("target--1: type_mismatch")).toBeTruthy();
+    expect(screen.getByText("auth--1 password: Missing")).toBeTruthy();
+    expect(screen.getByText("target--1: Type mismatch")).toBeTruthy();
+  });
+
+  it("blocks runs when resolve reports ready: false even without item details", async () => {
+    const noVarsPlaybook = {
+      id: "playbook--target",
+      target_definitions: { "http-api--1": { type: "http-api", name: "API" } },
+    } as unknown as Playbook;
+    vi.mocked(resolvePlaybook).mockResolvedValue({
+      playbook_id: noVarsPlaybook.id,
+      ready: false,
+      unmapped: [],
+      variables: [],
+    });
+    renderModal(true, noVarsPlaybook);
+    expect(
+      await screen.findByText(
+        /SOARCA reports that this playbook is not ready to run/,
+      ),
+    ).toBeTruthy();
+    expect(runButton("Run playbook").disabled).toBe(true);
+  });
+
+  it("keeps a single Run playbook button when a playbook without external variables fails /resolve", async () => {
+    const targetPlaybook = {
+      id: "playbook--target-fail",
+      target_definitions: { "http-api--1": { type: "http-api", name: "API" } },
+    } as unknown as Playbook;
+    vi.mocked(resolvePlaybook).mockRejectedValue(new Error("Unavailable"));
+    renderModal(true, targetPlaybook);
+    expect(
+      await screen.findByText(
+        /Could not check the playbook's stored resources/,
+      ),
+    ).toBeTruthy();
+    expect(runButton("Run playbook").disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Run with variables" }),
+    ).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import Icon from "./Icon";
 import { getVariantColors, ThemeSize, ThemeVariant } from "./utils";
 
 export interface IconButtonProps extends Omit<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  React.ComponentPropsWithRef<"button">,
   "children"
 > {
   $icon: TablerIcon;

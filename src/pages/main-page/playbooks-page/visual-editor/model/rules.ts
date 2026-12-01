@@ -185,7 +185,11 @@ const getReferenceIssue = (
       };
 };
 
-const getFieldIssues = (
+/**
+ * Validates one field, recursing into entry lists (`field.entry`). Exported so
+ * entry modals run the same checks as the live workspace.
+ */
+export const getFieldIssues = (
   value: Record<string, unknown>,
   field: Field,
   tab: PanelTab,
@@ -198,6 +202,7 @@ const getFieldIssues = (
     { field: at, tab, message, blocking },
   ];
 
+  // Stored mapped targets represent a mapped address using a single empty placeholder [""].
   const emptyAddress =
     field.kind === "address" &&
     fieldValue !== null &&
@@ -206,8 +211,9 @@ const getFieldIssues = (
     !Object.values(fieldValue).some(
       (addresses) =>
         Array.isArray(addresses) &&
-        typeof addresses[0] === "string" &&
-        addresses[0].trim(),
+        addresses.length > 0 &&
+        ((addresses.length === 1 && addresses[0] === "") ||
+          (typeof addresses[0] === "string" && !!addresses[0].trim())),
     );
   if (
     isRequired(field, value.type, value) &&
@@ -228,9 +234,11 @@ const getFieldIssues = (
   const entryFields = field.entry;
   if (entryFields && fieldValue && typeof fieldValue === "object")
     return Object.entries(fieldValue).flatMap(([id, entry]) =>
-      entryFields.flatMap((entryField) =>
-        getFieldIssues(entry, entryField, tab, context, `${at}.${id}.`),
-      ),
+      isRecord(entry)
+        ? entryFields.flatMap((entryField) =>
+            getFieldIssues(entry, entryField, tab, context, `${at}.${id}.`),
+          )
+        : [],
     );
 
   return [];

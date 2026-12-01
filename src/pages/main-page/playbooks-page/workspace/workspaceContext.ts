@@ -2,8 +2,8 @@ import { createContext, useContext } from "react";
 
 import type { MappingSource, Playbook } from "@/types";
 
-import type { OwnedIssue } from "../model/rules";
-import type { JsonDraft } from "./jsonDrafts";
+import type { OwnedIssue } from "../visual-editor/model/rules";
+import type { JsonDraft } from "../visual-editor/panels/jsonDrafts";
 
 export type Bindings = Record<string, MappingSource>;
 
@@ -14,7 +14,7 @@ export type WorkspaceChange = {
 };
 
 /** What the stored resource mapping allows. */
-export type MappingAccess = {
+type MappingAccess = {
   canRead: boolean;
   /** The mapping can be read, written and has been loaded. */
   canEdit: boolean;
@@ -36,8 +36,6 @@ export type Workspace = {
   change: (change: WorkspaceChange) => void;
   jsonDrafts: Record<string, JsonDraft>;
   setJsonDraft: (id: string, draft: JsonDraft) => void;
-  /** Selects the step and moves the diagram to it. */
-  focusStep: (stepId: string) => void;
 };
 
 export const WorkspaceContext = createContext<Workspace | undefined>(undefined);

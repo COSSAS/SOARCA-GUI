@@ -1,33 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
-import { IconDatabasePlus, IconInfoCircle } from "@tabler/icons-react";
+import { IconDatabasePlus } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
 import { sameMappingSources } from "@/api/mappingSources";
 import { storeQueries } from "@/api/storeQueries";
 import {
   FormGroup,
-  Icon,
   IconButton,
-  Popover,
+  ReferenceStatusText,
   Spinner,
+  STATUS_HINTS,
+  STATUS_LABELS,
   ThemeSize,
 } from "@/components";
 import type { MappingSource, Playbook, Variable } from "@/types";
-import {
-  ReferenceStatusText,
-  STATUS_HINTS,
-  STATUS_LABELS,
-} from "@/pages/main-page/store-pages/ReferenceStatusBadge";
 
-import { isLegalPlaybookVariableName } from "../model/resourceNames";
+import { validateVariableName } from "../model/resourceNames";
 import type { Field } from "../model/specs";
 import { EntryModal } from "./EntryModal";
 import { variableId, type Entry } from "./entryModel";
-import { EntryTable, RowActions, type EntryColumn } from "./EntryTable";
-import { ListHeading } from "./ListHeading";
-import { FieldMessage, HelpSection, Hint } from "./Panel.styles";
+import {
+  EntryTable,
+  ListHeading,
+  RowActions,
+  type EntryColumn,
+} from "./EntryTable";
+import { FieldMessage } from "./Panel.styles";
+import { InfoPopover } from "./panelSections";
 import { ResourceSourceModal } from "./ResourceSourceModal";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 type Row = { name: string; declaration: Variable; source?: MappingSource };
 
@@ -37,25 +38,14 @@ type Props = {
   fields: Field[];
 };
 
-const withVariable = (
-  playbook: Playbook,
-  name: string,
-  variable?: Variable,
-) => {
-  const variables = { ...playbook.playbook_variables };
-  if (variable) variables[name] = variable;
-  else delete variables[name];
-  return { ...playbook, playbook_variables: variables };
-};
-
-const withSource = (
-  bindings: Record<string, MappingSource>,
-  name: string,
-  source?: MappingSource,
-) => {
-  const next = { ...bindings };
-  if (source) next[name] = source;
-  else delete next[name];
+const setEntry = <T,>(
+  record: Record<string, T> | undefined,
+  key: string,
+  value?: T,
+): Record<string, T> => {
+  const next = { ...record };
+  if (value !== undefined) next[key] = value;
+  else delete next[key];
   return next;
 };
 
@@ -65,9 +55,7 @@ const withSource = (
  */
 export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
   const { bindings, editing, isNew, mapping, change } = useWorkspace();
-  const id = useId();
-  const labelId = `${id}-label`;
-  const infoId = `external-info-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const labelId = useId();
   // The row whose source changes, or "" for a new variable from a source.
   const [sourceFor, setSourceFor] = useState<string>();
   // The open row, or "" for a new variable.
@@ -138,26 +126,29 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
     },
   ];
 
+  const canRemove = (row: Row) =>
+    mapping.canEdit || isNew || (mapping.canRead && !row.source);
+
   return (
     <FormGroup>
       <ListHeading
         id={labelId}
         itemLabel="external variable"
         extra={
-          <Popover
-            id={infoId}
-            $label="About external variables"
-            $compact
-            $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
-          >
-            <HelpSection>
-              <Hint>
-                SOARCA reads the value from the stored variable or secret in
-                Source. Without a source, the value is asked when the playbook
-                runs.
-              </Hint>
-            </HelpSection>
-          </Popover>
+          <>
+            <InfoPopover
+              label="About external variables"
+              text="SOARCA reads the value from the stored variable or secret in Source. Without a source, the value is asked when the playbook runs."
+            />
+            {mapping.loading && (
+              <Spinner
+                $inline
+                $size={ThemeSize.Small}
+                role="status"
+                aria-label="Loading sources"
+              />
+            )}
+          </>
         }
         actions={
           editing &&
@@ -173,15 +164,7 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
       >
         External variables
       </ListHeading>
-      {mapping.loading && (
-        <Spinner role="status" aria-label="Loading sources" />
-      )}
       {mapping.error && <FieldMessage $blocking>{mapping.error}</FieldMessage>}
-      {!mapping.canRead && (
-        <Hint>
-          Sources are hidden because you do not have permission to read them.
-        </Hint>
-      )}
       <EntryTable
         labelId={labelId}
         rows={rows}
@@ -195,17 +178,23 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
             editable={editing}
             // Without permission the source could stay behind in the mapping.
             onRemove={
-              editing && (mapping.canEdit || (mapping.canRead && !row.source))
+              editing && canRemove(row)
                 ? () =>
                     change({
-                      playbook: (current) => withVariable(current, row.name),
-                      bindings: (current) => withSource(current, row.name),
+                      playbook: (current) => ({
+                        ...current,
+                        playbook_variables: setEntry(
+                          current.playbook_variables,
+                          row.name,
+                        ),
+                      }),
+                      bindings: (current) => setEntry(current, row.name),
                     })
                 : undefined
             }
             confirm={{
               title: "Remove external variable",
-              description: `Remove ${row.name} and its source?`,
+              description: `Remove ${row.name}${row.source ? " and its source" : ""}?`,
             }}
           >
             {editing && mapping.canEdit && (
@@ -232,59 +221,72 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
             change({
               playbook: declared[name]
                 ? undefined
-                : (current) =>
-                    withVariable(current, name, { type, external: true }),
-              bindings: (current) => withSource(current, name, source),
+                : (current) => ({
+                    ...current,
+                    playbook_variables: setEntry<Variable>(
+                      current.playbook_variables,
+                      name,
+                      { type, external: true },
+                    ),
+                  }),
+              bindings: (current) => setEntry(current, name, source),
             })
           }
           onClose={() => setSourceFor(undefined)}
         />
       )}
-      {openName === "" && (
+      {(openName === "" || openRow) && (
         <EntryModal
-          title="New external variable"
-          fields={fields.filter((field) => field.key !== "external")}
-          entry={{ type: "string" }}
-          path="playbook_variables.new"
-          name={{
-            toId: variableId,
-            validate: (name) =>
-              !isLegalPlaybookVariableName(name)
-                ? "Use letters, numbers and underscores in the variable name."
-                : name in declared || name in bindings
-                  ? `${name} already exists. Choose another name.`
-                  : undefined,
-          }}
-          saveLabel="Add"
-          onSave={(entry, name) => {
-            change({
-              playbook: (current) =>
-                withVariable(current, name!, {
-                  ...(entry as Variable),
-                  external: true,
-                }),
-            });
-            setOpenName(undefined);
-          }}
-          onClose={() => setOpenName(undefined)}
-        />
-      )}
-      {openRow && (
-        <EntryModal
-          title={editing ? `Edit ${openRow.name}` : openRow.name}
-          fields={fields}
-          entry={openRow.declaration as Entry}
-          path={`playbook_variables.${openRow.name}`}
+          title={
+            openRow
+              ? editing
+                ? `Edit ${openRow.name}`
+                : openRow.name
+              : "New external variable"
+          }
+          fields={
+            openRow && canRemove(openRow)
+              ? fields
+              : fields.filter((field) => field.key !== "external")
+          }
+          entry={openRow ? (openRow.declaration as Entry) : { type: "string" }}
+          path={`playbook_variables.${openRow ? openRow.name : "new"}`}
+          name={
+            openRow
+              ? undefined
+              : {
+                  toId: variableId,
+                  validate: (name) =>
+                    validateVariableName(name, [
+                      ...Object.keys(declared),
+                      ...Object.keys(bindings),
+                    ]),
+                }
+          }
+          saveLabel={openRow ? undefined : "Add"}
           onSave={
-            editing
-              ? (entry) => {
+            openRow && !editing
+              ? undefined
+              : (entry, name) => {
+                  const variable = openRow
+                    ? (entry as Variable)
+                    : { ...(entry as Variable), external: true };
                   change({
-                    playbook: (current) =>
-                      withVariable(current, openRow.name, entry as Variable),
+                    playbook: (current) => ({
+                      ...current,
+                      playbook_variables: setEntry(
+                        current.playbook_variables,
+                        openRow ? openRow.name : name!,
+                        variable,
+                      ),
+                    }),
+                    bindings:
+                      openRow && mapping.canEdit && variable.external !== true
+                        ? (current) => setEntry(current, openRow.name)
+                        : undefined,
                   });
                   setOpenName(undefined);
                 }
-              : undefined
           }
           onClose={() => setOpenName(undefined)}
         />

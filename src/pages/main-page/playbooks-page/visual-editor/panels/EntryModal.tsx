@@ -6,30 +6,29 @@ import {
   FormLabel,
   Input,
   Modal,
-  NotificationCard,
   RequiredMark,
-  Text,
   ThemeSize,
   ThemeVariant,
+  validateVariableValue,
 } from "@/components";
+import type { CacaoResourceKind } from "@/types";
+import { decodeBase64 } from "@/utils";
 
 import { getExtraFields, setExtraFields, setField } from "../model/fields";
-import { isRequired } from "../model/rules";
+import { getFieldIssues, isRequired } from "../model/rules";
 import type { Field } from "../model/specs";
-import {
-  getEntryType,
-  getMissingFields,
-  getVisibleFields,
-  type Entry,
-} from "./entryModel";
+import { getEntryType, getVisibleFields, type Entry } from "./entryModel";
+import { formatFieldValue } from "./fieldValues";
 import { FieldInput } from "./FieldInput";
 import { JsonFieldsEditor } from "./JsonFieldsEditor";
 import type { JsonDraft } from "./jsonDrafts";
 import { FieldMessage, Hint } from "./Panel.styles";
 import { PanelFormContext, usePanelForm } from "./panelForm";
 import { StoredObjectInfo } from "./StoredObjectInfo";
-import { useWorkspace, WorkspaceContext } from "./workspaceContext";
-import type { CacaoResourceKind } from "@/types";
+import {
+  useWorkspace,
+  WorkspaceContext,
+} from "../../workspace/workspaceContext";
 
 type EntryModalProps = {
   title: string;
@@ -47,6 +46,11 @@ type EntryModalProps = {
   saveLabel?: string;
   stored?: { kind: CacaoResourceKind; id: string };
   onClose: () => void;
+};
+
+const B64_FALLBACKS: Partial<Record<string, string>> = {
+  command: "command_b64",
+  content: "content_b64",
 };
 
 /** Shows one entry, or edits a copy of it that only reaches the draft on save. */
@@ -74,8 +78,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const ownedKeys = visibleFields.map((field) => field.key);
   const otherFields = getExtraFields(draft, ownedKeys);
   const otherFieldsPath = `${path}/other`;
-  const otherFieldsError =
-    jsonDrafts[`${form.ownerId}/${otherFieldsPath}`]?.error;
+  const hasJsonError = Object.values(jsonDrafts).some((item) => !!item.error);
 
   const id = name && nameText.trim() ? name.toId(nameText) : undefined;
   const nameError = name
@@ -83,11 +86,36 @@ export const EntryModal: React.FC<EntryModalProps> = ({
       ? name.validate(id)
       : "Name is required"
     : undefined;
-  const missing = getMissingFields(fields, draft, path);
+
+  const entryType = getEntryType(draft);
+  const context = { playbook: form.playbook, step: form.step };
+  const allIssues = visibleFields.flatMap((entryField) =>
+    getFieldIssues(draft, entryField, form.tab, context, `${path}.`),
+  );
+  for (const entryField of visibleFields) {
+    if (entryField.kind !== "variable-value") continue;
+    const raw = draft[entryField.key];
+    if (raw === undefined || raw === null || raw === "") continue;
+    const message = validateVariableValue(
+      entryType ?? "string",
+      formatFieldValue(raw),
+      false,
+    );
+    if (message) {
+      allIssues.push({
+        field: `${path}.${entryField.key}`,
+        tab: form.tab,
+        message,
+        blocking: true,
+      });
+    }
+  }
+  const warnings = allIssues.filter((issue) => !issue.blocking);
+  const blocking = allIssues.filter((issue) => issue.blocking);
 
   const save = () => {
     setSubmitted(true);
-    if (nameError || missing.length || otherFieldsError) return;
+    if (nameError || blocking.length || hasJsonError) return;
     onSave?.(draft, id);
   };
 
@@ -97,91 +125,113 @@ export const EntryModal: React.FC<EntryModalProps> = ({
         <Modal.Title>{title}</Modal.Title>
         <Modal.CloseButton onClick={onClose} />
       </Modal.Header>
-      <Modal.Body>
-        {stored && <StoredObjectInfo kind={stored.kind} id={stored.id} />}
-        {!readOnly && stored?.kind === "authentication-info" && (
-          <NotificationCard $variant={ThemeVariant.Warning}>
-            <Text>
-              Values here are saved in the playbook. For stored authentication,
-              change its mappings on the Resources page.
-            </Text>
-          </NotificationCard>
-        )}
-        {/* Only this form's own checks show, so a message never points at the saved value. */}
-        <WorkspaceContext
-          value={{
-            ...workspace,
-            jsonDrafts,
-            setJsonDraft: (draftId, next) =>
-              setJsonDrafts((current) => ({ ...current, [draftId]: next })),
-          }}
-        >
-          <PanelFormContext
-            value={{ ...form, readOnly, issues: submitted ? missing : [] }}
+      <Modal.Form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!readOnly) save();
+        }}
+      >
+        <Modal.Body>
+          {stored && <StoredObjectInfo kind={stored.kind} id={stored.id} />}
+          {/* Only this form's own checks show, so a message never points at the saved value. */}
+          <WorkspaceContext
+            value={{
+              ...workspace,
+              jsonDrafts,
+              setJsonDraft: (draftId, next) =>
+                setJsonDrafts((current) => ({ ...current, [draftId]: next })),
+            }}
           >
-            {name && (
-              <FormGroup>
-                <FormLabel htmlFor={nameId}>
-                  Name
-                  <RequiredMark />
-                </FormLabel>
-                <Input
-                  id={nameId}
-                  aria-required="true"
-                  $size={ThemeSize.Small}
-                  value={nameText}
-                  autoFocus
-                  onChange={(e) => setNameText(e.target.value)}
+            <PanelFormContext
+              value={{
+                ...form,
+                readOnly,
+                issues: submitted ? [...warnings, ...blocking] : warnings,
+              }}
+            >
+              {name && (
+                <FormGroup>
+                  <FormLabel htmlFor={nameId}>
+                    Name
+                    <RequiredMark />
+                  </FormLabel>
+                  <Input
+                    id={nameId}
+                    aria-required="true"
+                    $size={ThemeSize.Small}
+                    value={nameText}
+                    autoFocus
+                    onChange={(e) => setNameText(e.target.value)}
+                  />
+                  {id && <Hint>Used in the playbook as {id}</Hint>}
+                  {submitted && nameError && (
+                    <FieldMessage $blocking>{nameError}</FieldMessage>
+                  )}
+                </FormGroup>
+              )}
+              {visibleFields.map((entryField) => {
+                const rawValue = draft[entryField.key];
+                const b64Key = B64_FALLBACKS[entryField.key];
+                const displayValue =
+                  readOnly &&
+                  rawValue === undefined &&
+                  b64Key &&
+                  typeof draft[b64Key] === "string"
+                    ? (decodeBase64(draft[b64Key]) ?? rawValue)
+                    : rawValue;
+                return (
+                  <FieldInput
+                    key={entryField.key}
+                    field={entryField}
+                    value={displayValue}
+                    path={`${path}.${entryField.key}`}
+                    entryType={entryType}
+                    required={isRequired(entryField, draft.type, draft)}
+                    onChange={(next) =>
+                      setDraft((current) =>
+                        setField(current, entryField.key, next),
+                      )
+                    }
+                  />
+                );
+              })}
+              {(!readOnly || Object.keys(otherFields).length > 0) && (
+                <JsonFieldsEditor
+                  label="Other fields"
+                  hint={
+                    readOnly
+                      ? undefined
+                      : "Fields not covered by the form are preserved here."
+                  }
+                  path={otherFieldsPath}
+                  value={otherFields}
+                  onChange={(extra) =>
+                    setDraft((current) =>
+                      setExtraFields(current, ownedKeys, extra),
+                    )
+                  }
                 />
-                {id && <Hint>Used in the playbook as {id}</Hint>}
-                {submitted && nameError && (
-                  <FieldMessage $blocking>{nameError}</FieldMessage>
-                )}
-              </FormGroup>
-            )}
-            {visibleFields.map((entryField) => (
-              <FieldInput
-                key={entryField.key}
-                field={entryField}
-                value={draft[entryField.key]}
-                path={`${path}.${entryField.key}`}
-                entryType={getEntryType(draft)}
-                required={isRequired(entryField, draft.type, draft)}
-                onChange={(next) =>
-                  setDraft((current) => setField(current, entryField.key, next))
-                }
-              />
-            ))}
-            {(!readOnly || Object.keys(otherFields).length > 0) && (
-              <JsonFieldsEditor
-                label="Other fields"
-                hint={
-                  readOnly
-                    ? undefined
-                    : "Fields not covered by the form are preserved here."
-                }
-                path={otherFieldsPath}
-                value={otherFields}
-                onChange={(extra) =>
-                  setDraft((current) =>
-                    setExtraFields(current, ownedKeys, extra),
-                  )
-                }
-              />
-            )}
-          </PanelFormContext>
-        </WorkspaceContext>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button $variant={ThemeVariant.Primary} $ghost onClick={onClose}>
-          {readOnly ? "Close" : "Cancel"}
-        </Button>
-        {!readOnly && (
-          <Button $variant={ThemeVariant.Primary} onClick={save}>
-            {saveLabel}
+              )}
+            </PanelFormContext>
+          </WorkspaceContext>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            $variant={ThemeVariant.Primary}
+            $ghost
+            onClick={onClose}
+          >
+            {readOnly ? "Close" : "Cancel"}
           </Button>
-        )}
-      </Modal.Footer>
+          {!readOnly && (
+            <Button type="submit" $variant={ThemeVariant.Primary}>
+              {saveLabel}
+            </Button>
+          )}
+        </Modal.Footer>
+      </Modal.Form>
     </Modal>
   );
 };

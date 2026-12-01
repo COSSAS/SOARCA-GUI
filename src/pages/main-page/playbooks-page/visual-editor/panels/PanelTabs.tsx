@@ -11,7 +11,7 @@ import {
   PanelTabScroll,
 } from "./Panel.styles";
 import { usePanelForm } from "./panelForm";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 /** The content of the active tab. It scrolls below the tabs. */
 export const PanelTabContent = ({ children }: { children: ReactNode }) => (
@@ -20,7 +20,7 @@ export const PanelTabContent = ({ children }: { children: ReactNode }) => (
   </PanelTabScroll>
 );
 
-export const TAB_LABELS: Record<PanelTab, string> = {
+const TAB_LABELS: Record<PanelTab, string> = {
   overview: "Overview",
   variables: "Variables",
   resources: "Resources",

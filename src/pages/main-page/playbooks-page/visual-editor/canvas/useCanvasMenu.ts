@@ -38,7 +38,7 @@ export const useCanvasMenu = (
   const [menu, setMenu] = useState<ContextMenuState>();
   const { fitView, screenToFlowPosition } = useReactFlow();
   const closeMenu = () => setMenu(undefined);
-  if (!editor) return { menu, closeMenu, handlers: {} };
+  if (!editor) return { menu: undefined, closeMenu, handlers: {} };
 
   const open = (event: MenuEvent, entries: ContextMenuEntry[]) =>
     setMenu({ x: event.clientX, y: event.clientY, entries });
@@ -104,9 +104,9 @@ export const useCanvasMenu = (
     handleId: string,
   ) => {
     const { kind, key } = parseHandleId(handleId);
-    const portLabel = getPorts(node.data).find(
-      (port) => port.handleId === handleId,
-    )?.label;
+    const portLabel =
+      getPorts(node.data).find((port) => port.handleId === handleId)?.label ??
+      kind;
     const newPosition = {
       x: node.position.x,
       y: node.position.y + (node.measured?.height ?? NODE_HEIGHT) + RANK_GAP,

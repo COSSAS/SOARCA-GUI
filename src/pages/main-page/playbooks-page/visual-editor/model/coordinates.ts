@@ -53,10 +53,10 @@ export const setPositions = (
   playbook: Playbook,
   positions: Record<string, Position>,
 ): Playbook => {
-  const workflow = { ...playbook.workflow };
+  let workflow: Playbook["workflow"] | undefined;
 
   for (const [stepId, position] of Object.entries(positions)) {
-    const step = workflow[stepId];
+    const step = playbook.workflow[stepId];
     if (!step) continue;
 
     const x = Math.round(position.x);
@@ -75,6 +75,7 @@ export const setPositions = (
         outgoing_connections: [],
       },
     };
+    workflow ??= { ...playbook.workflow };
     workflow[stepId] = {
       ...step,
       step_extensions: {
@@ -84,9 +85,12 @@ export const setPositions = (
     };
   }
 
+  const hasExtension = !!playbook.extension_definitions?.[LAYOUT_EXTENSION_ID];
+  if (!workflow && hasExtension) return playbook;
+
   return {
     ...playbook,
-    workflow,
+    workflow: workflow ?? playbook.workflow,
     extension_definitions: {
       ...playbook.extension_definitions,
       [LAYOUT_EXTENSION_ID]:

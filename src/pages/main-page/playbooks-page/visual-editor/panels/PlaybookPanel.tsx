@@ -18,19 +18,16 @@ import {
   type CacaoSpec,
   type PanelTab,
 } from "../model/specs";
-import { IssueNotices } from "./IssueNotices";
-import { PanelBody, PanelHeader } from "./Panel.styles";
-import { PanelFormContext } from "./panelForm";
 import {
   InfoRow,
   OtherFields,
   Section,
   TabFields,
+  TabbedPanel,
   type Update,
 } from "./panelSections";
-import { PanelTabContent, PanelTabs } from "./PanelTabs";
 import { ExternalVariables } from "./ExternalVariables";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 type PlaybookPanelProps = {
   playbook: Playbook;
@@ -110,54 +107,48 @@ export const PlaybookPanel: React.FC<PlaybookPanelProps> = ({
     workspace.change({ playbook: change });
 
   return (
-    <PanelFormContext
-      value={{
+    <TabbedPanel
+      form={{
         playbook,
         ownerId: PLAYBOOK_OWNER,
         tab,
         issues,
         readOnly: !workspace.editing,
       }}
+      tabs={PLAYBOOK_TABS}
+      onSelectTab={onSelectTab}
     >
-      <PanelBody>
-        <PanelHeader>
-          <IssueNotices issues={issues.filter((issue) => !issue.field)} />
-          <PanelTabs tabs={PLAYBOOK_TABS} onSelectTab={onSelectTab} />
-        </PanelHeader>
-        <PanelTabContent>
-          <TabFields
-            tab={tab}
-            fields={spec.playbookFields.filter((field) => field.tab === tab)}
-            value={playbook}
-            onChange={update}
-          />
-          {tab === "overview" && (
-            <Metadata
-              playbook={playbook}
-              onChangeSpec={
-                workspace.editing && workspace.isNew
-                  ? (version) =>
-                      update((current) => ({
-                        ...current,
-                        spec_version: version,
-                      }))
-                  : undefined
-              }
-            />
-          )}
-          {tab === "variables" && (
-            <ExternalVariables playbook={playbook} fields={variableFields} />
-          )}
-          {tab === "advanced" && (
-            <OtherFields
-              value={playbook}
-              owned={getOwnedPlaybookKeys(spec)}
-              hint="Playbook fields without an input. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
-              onChange={update}
-            />
-          )}
-        </PanelTabContent>
-      </PanelBody>
-    </PanelFormContext>
+      <TabFields
+        tab={tab}
+        fields={spec.playbookFields.filter((field) => field.tab === tab)}
+        value={playbook}
+        onChange={update}
+      />
+      {tab === "overview" && (
+        <Metadata
+          playbook={playbook}
+          onChangeSpec={
+            workspace.editing && workspace.isNew
+              ? (version) =>
+                  update((current) => ({
+                    ...current,
+                    spec_version: version,
+                  }))
+              : undefined
+          }
+        />
+      )}
+      {tab === "variables" && (
+        <ExternalVariables playbook={playbook} fields={variableFields} />
+      )}
+      {tab === "advanced" && (
+        <OtherFields
+          value={playbook}
+          owned={getOwnedPlaybookKeys(spec)}
+          hint="Playbook fields without an input. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
+          onChange={update}
+        />
+      )}
+    </TabbedPanel>
   );
 };

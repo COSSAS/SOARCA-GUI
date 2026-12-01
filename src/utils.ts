@@ -183,7 +183,8 @@ export function formatDuration(durationMs?: number): string {
 export function decodeBase64(input?: string): string | undefined {
   if (!input) return undefined;
   try {
-    return atob(input);
+    const bytes = Uint8Array.from(atob(input), (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
   } catch {
     return undefined;
   }

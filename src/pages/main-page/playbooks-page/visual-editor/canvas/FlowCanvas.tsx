@@ -50,6 +50,7 @@ const MIN_ZOOM = 0.2;
 type FlowCanvasProps = Selection & {
   playbook: Playbook;
   spec: CacaoSpec;
+  mappedVariables?: ReadonlySet<string>;
   /** Leave out for a read-only diagram. */
   editor?: CanvasEditor;
 };
@@ -64,6 +65,7 @@ const toLink = (connection: Connection | Edge) => ({
 export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   playbook,
   spec,
+  mappedVariables,
   editor,
   selectedIds,
   onSelect,
@@ -85,8 +87,14 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
 
   const graph = useMemo(
     () =>
-      playbookToGraph(playbook, spec, getPositions(playbook, spec), readOnly),
-    [playbook, spec, readOnly],
+      playbookToGraph(
+        playbook,
+        spec,
+        getPositions(playbook, spec),
+        readOnly,
+        mappedVariables,
+      ),
+    [playbook, spec, readOnly, mappedVariables],
   );
   // React Flow rebuilds a node from scratch when it receives a new node object, and
   // hides it until it has a size. The sizes it measured are kept here and handed back.
@@ -136,6 +144,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
     if (!editor) return;
     for (const change of changes) {
       if (change.type !== "remove") continue;
+      if (change.id === selectedEdgeId) setSelectedEdgeId(undefined);
       const edge = graph.edges.find((e) => e.id === change.id);
       if (edge) editor.edit((p) => disconnect(p, edge.data));
     }
@@ -182,7 +191,9 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
         onConnect={(c) => editor?.edit((p) => connect(p, toLink(c)))}
         isValidConnection={(c) => canConnect(playbook, spec, toLink(c))}
         onNodeClick={handleNodeClick}
-        onEdgeClick={(_, edge) => setSelectedEdgeId(edge.id)}
+        onEdgeClick={
+          readOnly ? undefined : (_, edge) => setSelectedEdgeId(edge.id)
+        }
         onPaneClick={handlePaneClick}
         {...menu.handlers}
         selectionKeyCode="Shift"

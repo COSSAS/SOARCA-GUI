@@ -10,7 +10,7 @@ import type { PanelTab } from "../model/specs";
 import { cacao20 } from "../model/specs/cacao-2.0";
 import { PlaybookPanel } from "./PlaybookPanel";
 import { StepPanel } from "./StepPanel";
-import { WorkspaceContext } from "./workspaceContext";
+import { WorkspaceContext } from "../../workspace/workspaceContext";
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
@@ -40,7 +40,6 @@ const renderPanel = (
           jsonDrafts: {},
           issues: [],
           setJsonDraft: vi.fn(),
-          focusStep: vi.fn(),
         }}
       >
         {panel === "step" ? (

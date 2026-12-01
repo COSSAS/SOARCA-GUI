@@ -27,15 +27,6 @@ import type { StoredVariable } from "@/types";
 
 import { NAME_PATTERN } from "./utils";
 
-const ModalForm = styled.form`
-  overflow: hidden;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-
-  min-height: 0;
-`;
-
 const FieldError = styled.span`
   font: ${({ theme }) => theme.typography.small.font};
   color: ${({ theme }) => theme.colors.error.text};
@@ -45,11 +36,13 @@ interface VariableFormModalProps {
   /** The variable to edit. Leave out to create one. */
   variable?: StoredVariable;
   onClose: () => void;
+  onCreated?: (variable: StoredVariable) => void;
 }
 
 export const VariableFormModal: React.FC<VariableFormModalProps> = ({
   variable,
   onClose,
+  onCreated,
 }) => {
   const queryClient = useQueryClient();
   const [name, setName] = useState(variable?.name ?? "");
@@ -93,8 +86,9 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
         );
       }
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
       toast.success(variable ? "Variable saved" : "Variable created");
+      if (created) onCreated?.(created);
       onClose();
     },
     onSettled: () =>
@@ -132,7 +126,7 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
         </Modal.Title>
         <Modal.CloseButton onClick={close} disabled={mutation.isPending} />
       </Modal.Header>
-      <ModalForm
+      <Modal.Form
         onSubmit={(e) => {
           e.preventDefault();
           if (canSubmit) mutation.mutate();
@@ -224,7 +218,7 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
             {variable ? "Save" : "Create"}
           </Button>
         </Modal.Footer>
-      </ModalForm>
+      </Modal.Form>
     </Modal>
   );
 };

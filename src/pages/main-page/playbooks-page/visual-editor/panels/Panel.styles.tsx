@@ -54,6 +54,7 @@ export const Hint = styled.p`
 export const IssueList = styled.ul`
   padding-left: ${({ theme }) => theme.spacing.lg};
   font: ${({ theme }) => theme.typography.caption.font};
+  list-style: disc;
 `;
 
 /** Grows with its text instead of scrolling. */
@@ -120,6 +121,10 @@ export const PaletteItems = styled.div<{ $collapsed: boolean }>`
   transition:
     grid-template-rows ${({ theme }) => theme.transitions.base},
     margin-block ${({ theme }) => theme.transitions.base};
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
 export const PaletteItemsInner = styled.div`
@@ -233,24 +238,11 @@ export const IssueCount = styled.span<{ $blocking: boolean }>`
     $blocking ? theme.colors.error.bg : theme.colors.warning.bg};
 `;
 
-/** Fits in the row's height. */
-export const AddEntryForm = styled.form`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  align-items: center;
-`;
-
 /** Address type next to its values. */
 export const AddressRow = styled.div`
   display: grid;
   grid-template-columns: 7rem 1fr;
   gap: ${({ theme }) => theme.spacing.sm};
-`;
-
-/** Lets a select fill the rest of the add-entry form. */
-export const AddEntryName = styled.div`
-  flex: 1;
-  min-width: 0;
 `;
 
 export const HelpSection = styled.section`
@@ -272,10 +264,4 @@ export const SpecBadgeRow = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
   align-items: center;
   min-width: 0;
-
-  & > ${Hint} {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 `;

@@ -4,7 +4,12 @@ import { Badge, CodeEditor } from "@/components";
 import { formatDateTime } from "@/utils";
 
 import type { Field } from "../model/specs";
-import { toStringLists, toStrings, useFieldOptions } from "./fieldValues";
+import {
+  formatFieldValue,
+  toStringLists,
+  toStrings,
+  useFieldOptions,
+} from "./fieldValues";
 import { NotSetText } from "./Panel.styles";
 
 const Value = styled.div`
@@ -56,7 +61,7 @@ const toText = (field: Field, value: unknown, labels: string[]) => {
       .filter(([, values]) => values.length)
       .map(([type, values]) => `${type}: ${values.join(", ")}`)
       .join("\n");
-  const text = value === undefined || value === null ? "" : String(value);
+  const text = formatFieldValue(value);
   return field.kind === "timestamp" && text ? formatDateTime(text) : text;
 };
 

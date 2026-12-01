@@ -1,18 +1,32 @@
-import { IconTrash } from "@tabler/icons-react";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconTrash,
+} from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
-import { IconButton, ThemeVariant } from "@/components";
+import { Icon, IconButton, ThemeSize, ThemeVariant } from "@/components";
 import type { Playbook } from "@/types";
 
 import { DetailBody, DiagramFrame } from "./Workspace.styles";
-import { StepTitleText, StepTitleType } from "./SidePanel.styles";
+import {
+  SidePanel,
+  SidePanelContent,
+  SidePanelHeader,
+  SidePanelHeading,
+  SidePanelInner,
+  SidePanelTabbedContent,
+  SidePanelTitle,
+  SidePanelToggle,
+  StepTitleText,
+  StepTitleType,
+} from "./SidePanel.styles";
 import {
   UNKNOWN_STEP_COLOR,
   UNKNOWN_STEP_ICON,
 } from "../visual-editor/canvas/constants";
 import { StepIcon } from "../visual-editor/canvas/StepIcon";
 import type { CacaoSpec } from "../visual-editor/model/specs";
-import { CollapsibleSidePanel } from "./CollapsibleSidePanel";
 import {
   Hint,
   ItemButton,
@@ -21,6 +35,55 @@ import {
 import { PlaybookPanel } from "../visual-editor/panels/PlaybookPanel";
 import { StepPanel } from "../visual-editor/panels/StepPanel";
 import type { WorkspaceState } from "./useWorkspaceState";
+
+const CollapsibleSidePanel = ({
+  side,
+  label,
+  title,
+  actions,
+  tabbed = false,
+  collapsed,
+  onToggle,
+  children,
+}: {
+  side: "left" | "right";
+  label: string;
+  title: ReactNode;
+  actions?: ReactNode;
+  tabbed?: boolean;
+  collapsed: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) => {
+  const pointsLeft = (side === "left") !== collapsed;
+  const action = `${collapsed ? "Expand" : "Collapse"} ${label}`;
+
+  return (
+    <SidePanel $side={side} $collapsed={collapsed} data-panel={side}>
+      <SidePanelHeader $side={side}>
+        <SidePanelToggle type="button" title={action} onClick={onToggle}>
+          <Icon
+            $icon={pointsLeft ? IconChevronLeft : IconChevronRight}
+            $size={ThemeSize.Small}
+          />
+        </SidePanelToggle>
+        <SidePanelHeading $collapsed={collapsed} inert={collapsed}>
+          <SidePanelTitle>{title}</SidePanelTitle>
+          {actions}
+        </SidePanelHeading>
+      </SidePanelHeader>
+      {tabbed ? (
+        <SidePanelTabbedContent $collapsed={collapsed} inert={collapsed}>
+          {children}
+        </SidePanelTabbedContent>
+      ) : (
+        <SidePanelContent $collapsed={collapsed} inert={collapsed}>
+          <SidePanelInner>{children}</SidePanelInner>
+        </SidePanelContent>
+      )}
+    </SidePanel>
+  );
+};
 
 type Props = {
   playbook: Playbook;
@@ -89,6 +152,7 @@ export const WorkspacePanels: React.FC<Props> = ({
           }
         >
           <StepPanel
+            key={stepId}
             playbook={playbook}
             spec={spec}
             stepId={stepId}

@@ -1,6 +1,3 @@
-import { isEmptyValue } from "../model/fields";
-import type { Issue } from "../model/rules";
-import { isRequired } from "../model/rules";
 import type { Field } from "../model/specs";
 
 export type Entry = Record<string, unknown>;
@@ -70,20 +67,3 @@ export const getVisibleFields = (fields: Field[], entry: Entry) => {
     (field) => !field.forTypes || (!!type && field.forTypes.includes(type)),
   );
 };
-
-/** Required fields left empty, as issues at `path.key` so each shows under its input. */
-export const getMissingFields = (
-  fields: Field[],
-  entry: Entry,
-  path: string,
-): Issue[] =>
-  getVisibleFields(fields, entry)
-    .filter(
-      (field) =>
-        isRequired(field, entry.type, entry) && isEmptyValue(entry[field.key]),
-    )
-    .map((field) => ({
-      field: `${path}.${field.key}`,
-      message: `${field.label} is required`,
-      blocking: true,
-    }));

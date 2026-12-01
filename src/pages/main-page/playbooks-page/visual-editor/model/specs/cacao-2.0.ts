@@ -19,8 +19,6 @@ import { ThemeVariant } from "@/components/utils";
 
 import type { CacaoSpec, Field, StepField } from "./types";
 
-export { VARIABLE_TYPES };
-
 const variableEntry: Field[] = [
   {
     key: "type",

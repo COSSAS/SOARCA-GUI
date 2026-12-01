@@ -4,14 +4,31 @@ import toast from "react-hot-toast";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { createPlaybook, updatePlaybook } from "@/api/playbooks";
+import { deletePlaybookMapping, savePlaybookMapping } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
 import { ApiError, formatErrorForToast } from "@/api/utils";
-import type { Playbook } from "@/types";
+import type { MappingSource, Playbook } from "@/types";
 
-import {
-  saveMapping,
-  type MappingDraft,
-} from "../visual-editor/model/savePlaybook";
+export type MappingDraft = {
+  variables: Record<string, MappingSource>;
+  /** The mapping version the draft started from. */
+  version: number;
+  changed: boolean;
+};
+
+const saveMapping = async (playbookId: string, mapping: MappingDraft) => {
+  if (!mapping.changed) return;
+  try {
+    if (Object.keys(mapping.variables).length)
+      await savePlaybookMapping(playbookId, mapping.version, mapping.variables);
+    else await deletePlaybookMapping(playbookId);
+  } catch (error) {
+    throw new Error(
+      `The playbook was saved, but its resource mappings were not. ${error instanceof Error ? error.message : ""}`,
+      { cause: error },
+    );
+  }
+};
 
 type SaveRequest = { data: Playbook; mapping: MappingDraft };
 

@@ -70,8 +70,8 @@ const CheckboxInput = styled.input`
   }
 `;
 
-interface CheckboxProps extends Omit<
-  React.InputHTMLAttributes<HTMLInputElement>,
+export interface CheckboxProps extends Omit<
+  React.ComponentPropsWithRef<"input">,
   "type"
 > {
   $label: React.ReactNode;
@@ -83,8 +83,13 @@ interface CheckboxProps extends Omit<
  * @example
  * <Checkbox $label="Constant" checked={constant} onChange={(e) => setConstant(e.target.checked)} />
  */
-export const Checkbox: React.FC<CheckboxProps> = ({ $label, ...rest }) => (
-  <CheckboxLabel>
+export const Checkbox: React.FC<CheckboxProps> = ({
+  $label,
+  className,
+  style,
+  ...rest
+}) => (
+  <CheckboxLabel className={className} style={style}>
     <CheckboxInput type="checkbox" {...rest} />
     {$label}
   </CheckboxLabel>

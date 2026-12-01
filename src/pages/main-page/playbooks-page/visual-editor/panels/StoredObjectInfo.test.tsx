@@ -78,7 +78,8 @@ it("only hides the notice when the backend confirms the resource is not found", 
     }),
   );
   renderInfo();
-  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  await waitFor(() => expect(getCacaoResource).toHaveBeenCalled());
+  expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("link", { name: "Open Resources" })).toBeNull();
 });
@@ -96,9 +97,7 @@ it.each([403, 500, 0])(
       )
       .mockResolvedValue(resource);
     renderInfo();
-    expect(screen.getByRole("status").textContent).toBe(
-      "Checking stored resource...",
-    );
+    expect(screen.queryByRole("status")).toBeNull();
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Could not check this resource",
     );

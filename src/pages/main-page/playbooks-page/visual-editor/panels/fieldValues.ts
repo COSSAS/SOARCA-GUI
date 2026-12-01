@@ -3,7 +3,14 @@ import type { SearchSelectOption } from "@/components";
 import { SOARCA_SOURCES } from "../model/references";
 import type { Field } from "../model/specs";
 import { useReferenceOptions } from "./panelForm";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
+
+export const formatFieldValue = (value: unknown): string => {
+  if (value === undefined || value === null) return "";
+  return typeof value === "object"
+    ? JSON.stringify(value, null, 2)
+    : String(value);
+};
 
 export const toStrings = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.map(String);
@@ -15,7 +22,7 @@ export const toOptions = (values: string[]): SearchSelectOption[] =>
   values.map((value) => ({ value, label: value }));
 
 /** Addresses and headers: `{ name: [values] }`. */
-export type StringLists = Record<string, string[]>;
+type StringLists = Record<string, string[]>;
 
 export const toStringLists = (value: unknown): StringLists =>
   typeof value === "object" && value !== null && !Array.isArray(value)

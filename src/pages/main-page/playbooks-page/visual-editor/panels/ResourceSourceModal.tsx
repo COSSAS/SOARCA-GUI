@@ -1,8 +1,10 @@
 import { IconPlus } from "@tabler/icons-react";
 import { useId, useState } from "react";
+import styled from "styled-components";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
+import { sourceLabel } from "@/cacaoResources";
 import {
   Button,
   FormGroup,
@@ -19,9 +21,8 @@ import type { MappingSource } from "@/types";
 import { MappingVersionSelect } from "@/pages/main-page/store-pages/MappingVersionSelect";
 import {
   sourceFromValue,
-  sourceName,
+  SourceLoadError,
   sourceValue,
-  ResourceSourceFeedback,
   useResourceSources,
 } from "@/pages/main-page/store-pages/ResourceSourceSelect";
 import { VariableFormModal } from "@/pages/main-page/store-pages/VariableFormModal";
@@ -30,7 +31,18 @@ import {
   generatedPlaybookVariableName,
   isLegalPlaybookVariableName,
 } from "../model/resourceNames";
-import { AddEntryForm, AddEntryName, FieldMessage, Hint } from "./Panel.styles";
+import { FieldMessage, Hint } from "./Panel.styles";
+
+const SourceRow = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
+  align-items: center;
+
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+`;
 
 type Props = {
   /**
@@ -72,7 +84,10 @@ export const ResourceSourceModal: React.FC<Props> = ({
     if (!declaration)
       setName(
         next
-          ? generatedPlaybookVariableName(sourceName(next), existingNames)
+          ? generatedPlaybookVariableName(
+              "secret" in next ? next.secret : next.variable,
+              existingNames,
+            )
           : "",
       );
   };
@@ -100,6 +115,15 @@ export const ResourceSourceModal: React.FC<Props> = ({
     onClose();
   };
 
+  const selected = sourceValue(source);
+  const selectOptions =
+    source && selected && !options.some((option) => option.value === selected)
+      ? [
+          ...options,
+          { value: selected, label: sourceLabel(source), disabled: true },
+        ]
+      : options;
+
   return (
     <>
       <Modal $isOpen $onClose={onClose} aria-label={title}>
@@ -107,21 +131,27 @@ export const ResourceSourceModal: React.FC<Props> = ({
           <Modal.Title>{title}</Modal.Title>
           <Modal.CloseButton onClick={onClose} />
         </Modal.Header>
-        <Modal.Body>
-          <FormGroup>
-            <FormLabel htmlFor={sourceId}>
-              Variable or secret{!declaration && <RequiredMark />}
-            </FormLabel>
-            <AddEntryForm as="div">
-              <AddEntryName>
+        <Modal.Form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <Modal.Body>
+            <FormGroup>
+              <FormLabel htmlFor={sourceId}>
+                Variable or secret{!declaration && <RequiredMark />}
+              </FormLabel>
+              <SourceRow>
                 <SearchSelect
                   inputId={sourceId}
                   $size={ThemeSize.Small}
                   $required={!declaration}
-                  $options={options}
+                  $options={selectOptions}
                   $loading={variables.isLoading || secrets.isLoading}
                   $disabled={!canRead}
-                  $value={sourceValue(source)}
+                  $value={selected}
                   $onChange={select}
                   $placeholder="Select a variable or secret"
                   $emptyMessage={
@@ -130,65 +160,64 @@ export const ResourceSourceModal: React.FC<Props> = ({
                       : "You do not have permission to read stored resources"
                   }
                 />
-              </AddEntryName>
-              {!declaration && can(Permissions.VariableWrite) && (
-                <IconButton
-                  $icon={IconPlus}
-                  $label="Create stored variable"
-                  onClick={() => setCreateOpen(true)}
-                />
+                {!declaration && can(Permissions.VariableWrite) && (
+                  <IconButton
+                    $icon={IconPlus}
+                    $label="Create stored variable"
+                    onClick={() => setCreateOpen(true)}
+                  />
+                )}
+              </SourceRow>
+              <SourceLoadError variables={variables} secrets={secrets} />
+              {type && source && "secret" in source && type !== "string" && (
+                <Hint>
+                  A secret is text and may not work with a {type} declaration.
+                </Hint>
               )}
-            </AddEntryForm>
-            <ResourceSourceFeedback />
-            {declaration && (
-              <Hint>
-                Without a source, the value is asked when the playbook runs.
-              </Hint>
-            )}
-            {type && source && "secret" in source && type !== "string" && (
-              <Hint>
-                A secret is text and may not work with a {type} declaration.
-              </Hint>
-            )}
-          </FormGroup>
-          {source && !declaration && (
-            <FormGroup>
-              <FormLabel htmlFor={nameId}>
-                Playbook variable name
-                <RequiredMark />
-              </FormLabel>
-              <Input
-                id={nameId}
-                $size={ThemeSize.Small}
-                aria-required="true"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setError("");
-                }}
-              />
             </FormGroup>
-          )}
-          {source && (
-            <FormGroup>
-              <FormLabel as="span">Version</FormLabel>
-              <MappingVersionSelect source={source} onChange={setSource} />
-            </FormGroup>
-          )}
-          {error && <FieldMessage $blocking>{error}</FieldMessage>}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button $variant={ThemeVariant.Primary} $ghost onClick={onClose}>
-            Cancel
-          </Button>
-          <Button $variant={ThemeVariant.Primary} onClick={save}>
-            {declaration ? "Save" : "Add"}
-          </Button>
-        </Modal.Footer>
+            {source && !declaration && (
+              <FormGroup>
+                <FormLabel htmlFor={nameId}>
+                  Playbook variable name
+                  <RequiredMark />
+                </FormLabel>
+                <Input
+                  id={nameId}
+                  $size={ThemeSize.Small}
+                  aria-required="true"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setError("");
+                  }}
+                />
+              </FormGroup>
+            )}
+            {source && (
+              <FormGroup>
+                <FormLabel as="span">Version</FormLabel>
+                <MappingVersionSelect source={source} onChange={setSource} />
+              </FormGroup>
+            )}
+            {error && <FieldMessage $blocking>{error}</FieldMessage>}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              type="button"
+              $variant={ThemeVariant.Primary}
+              $ghost
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" $variant={ThemeVariant.Primary}>
+              {declaration ? "Save" : "Add"}
+            </Button>
+          </Modal.Footer>
+        </Modal.Form>
       </Modal>
       {createOpen && (
         <VariableFormModal
-          creationNotice="This variable stays on the Resources page even if you cancel editing the playbook."
           onClose={() => setCreateOpen(false)}
           onCreated={(created) => {
             onSave(

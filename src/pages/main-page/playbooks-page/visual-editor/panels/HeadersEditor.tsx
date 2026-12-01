@@ -12,8 +12,7 @@ import {
 } from "@/components";
 
 import { toStringLists } from "./fieldValues";
-import { EntryTable, RowActions } from "./EntryTable";
-import { ListHeading } from "./ListHeading";
+import { EntryTable, ListHeading, RowActions } from "./EntryTable";
 import { FieldMessage } from "./Panel.styles";
 
 type HeaderRow = { name: string; index: number; value: string };
@@ -83,10 +82,15 @@ const HeaderModal = ({
         </FormGroup>
       </Modal.Body>
       <Modal.Footer>
-        <Button $variant={ThemeVariant.Primary} $ghost onClick={onClose}>
+        <Button
+          type="button"
+          $variant={ThemeVariant.Primary}
+          $ghost
+          onClick={onClose}
+        >
           Cancel
         </Button>
-        <Button $variant={ThemeVariant.Primary} onClick={save}>
+        <Button type="button" $variant={ThemeVariant.Primary} onClick={save}>
           {row ? "Save" : "Add"}
         </Button>
       </Modal.Footer>
@@ -136,9 +140,12 @@ export const HeadersEditor = ({
         else next.delete(row.name);
       }
       if (name !== undefined) {
-        const values = next.get(name) ?? [];
+        const lower = name.toLowerCase();
+        const existingKey =
+          [...next.keys()].find((k) => k.toLowerCase() === lower) ?? name;
+        const values = next.get(existingKey) ?? [];
         values.push(value ?? "");
-        next.set(name, values);
+        next.set(existingKey, values);
       }
     }
     onChange(next.size ? Object.fromEntries(next) : undefined);

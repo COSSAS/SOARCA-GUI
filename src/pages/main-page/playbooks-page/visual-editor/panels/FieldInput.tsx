@@ -16,6 +16,7 @@ import { isRequired } from "../model/rules";
 import type { Field, ReferenceSource } from "../model/specs";
 import { EntryListEditor } from "./EntryListEditor";
 import {
+  formatFieldValue,
   toOptions,
   toStringLists,
   toStrings,
@@ -47,7 +48,7 @@ type ControlProps = Omit<FieldInputProps, "path"> & {
   required: boolean;
 };
 
-const textOrUndefined = (text: string) => (text.trim() ? text : undefined);
+const textOrUndefined = (text: string) => (text === "" ? undefined : text);
 
 const EMPTY_MESSAGES: Partial<Record<ReferenceSource, string>> = {
   agents: "No agents yet. Add one in the playbook's Resources tab.",
@@ -101,8 +102,8 @@ const AddressInput: React.FC<ControlProps> = ({
   const [type, setType] = useState(Object.keys(address)[0] ?? ADDRESS_TYPES[0]);
   const write = (nextType: string, values: string[]) => {
     const next = { ...address };
-    delete next[type];
     if (values.length) next[nextType] = values;
+    else delete next[nextType];
     onChange(Object.keys(next).length ? next : undefined);
   };
 
@@ -114,7 +115,12 @@ const AddressInput: React.FC<ControlProps> = ({
         $value={type}
         $onChange={(nextType) => {
           if (!nextType) return;
-          write(nextType, address[type] ?? []);
+          if (!(nextType in address) && address[type]?.length) {
+            const next = { ...address };
+            next[nextType] = next[type];
+            delete next[type];
+            onChange(next);
+          }
           setType(nextType);
         }}
       />
@@ -132,8 +138,8 @@ const AddressInput: React.FC<ControlProps> = ({
         }
         onChange={(event) => {
           const extra = (address[type] ?? []).slice(1);
-          const value = event.target.value;
-          write(type, value || extra.length ? [value, ...extra] : []);
+          const nextValue = event.target.value;
+          write(type, nextValue ? [nextValue, ...extra] : extra);
         }}
       />
     </AddressRow>
@@ -251,11 +257,6 @@ const Control: React.FC<ControlProps> = (props) => {
   }
 };
 
-const MaybeCode: React.FC<{ code?: boolean; children: React.ReactNode }> = ({
-  code,
-  children,
-}) => (code ? <CodeFont>{children}</CodeFont> : children);
-
 /** One form row for a field from the spec, with its error or warning. Outside edit mode it shows the value. */
 export const FieldInput: React.FC<FieldInputProps> = (props) => {
   const { field, value, path, entryType, onChange } = props;
@@ -264,93 +265,88 @@ export const FieldInput: React.FC<FieldInputProps> = (props) => {
   const { readOnly } = usePanelForm();
   const issue = usePanelIssue(path);
   const invalid = !!issue?.blocking;
-  const message = issue && (
-    <FieldMessage $blocking={issue.blocking}>{issue.message}</FieldMessage>
-  );
   const required = props.required ?? isRequired(field, entryType);
+  const titleWithRequired = (
+    <>
+      {field.label}
+      {!readOnly && required && <RequiredMark />}
+    </>
+  );
 
-  if (field.kind === "headers")
-    return (
-      <FormGroup data-invalid={invalid || undefined}>
-        <HeadersEditor
-          labelId={labelId}
-          title={field.label}
-          value={value}
-          readOnly={readOnly}
-          onChange={onChange}
-        />
-        {message}
-      </FormGroup>
+  let body: React.ReactNode;
+  if (field.kind === "headers") {
+    body = (
+      <HeadersEditor
+        labelId={labelId}
+        title={field.label}
+        value={value}
+        readOnly={readOnly}
+        onChange={onChange}
+      />
     );
-
-  if (field.kind === "entries" || field.kind === "items")
-    return (
-      <FormGroup data-invalid={invalid || undefined}>
-        <EntryListEditor
-          field={field}
-          value={value}
-          path={path}
-          labelId={labelId}
-          readOnly={readOnly}
-          title={
-            <>
-              {field.label}
-              {!readOnly && required && <RequiredMark />}
-            </>
-          }
-          onChange={onChange}
-        />
-        {message}
-      </FormGroup>
+  } else if (field.kind === "entries" || field.kind === "items") {
+    body = (
+      <EntryListEditor
+        field={field}
+        value={value}
+        path={path}
+        labelId={labelId}
+        readOnly={readOnly}
+        title={titleWithRequired}
+        onChange={onChange}
+      />
     );
-
-  if (field.kind === "boolean")
-    return (
-      <FormGroup>
-        <Checkbox
-          $label={
-            <>
-              {field.label}
-              {!readOnly && required && <RequiredMark />}
-            </>
-          }
-          checked={value === true}
-          disabled={readOnly}
-          aria-required={!readOnly && required ? true : undefined}
-          onChange={(e) => onChange(e.target.checked || undefined)}
-        />
-      </FormGroup>
+  } else if (field.kind === "boolean") {
+    body = (
+      <Checkbox
+        $label={titleWithRequired}
+        checked={value === true}
+        disabled={readOnly}
+        aria-required={!readOnly && required ? true : undefined}
+        onChange={(e) => onChange(e.target.checked || undefined)}
+      />
     );
+  } else {
+    const content = readOnly ? (
+      <FieldValue
+        field={field}
+        value={value}
+        id={id}
+        labelId={labelId}
+        entryType={entryType}
+      />
+    ) : (
+      <Control
+        field={field}
+        value={value}
+        entryType={entryType}
+        onChange={onChange}
+        id={id}
+        text={formatFieldValue(value)}
+        invalid={invalid}
+        required={required}
+      />
+    );
+    body = (
+      <>
+        <FormLabel htmlFor={id} id={labelId}>
+          {titleWithRequired}
+        </FormLabel>
+        {field.code || field.kind === "variable-value" ? (
+          <CodeFont>{content}</CodeFont>
+        ) : (
+          content
+        )}
+      </>
+    );
+  }
 
   return (
     <FormGroup data-invalid={invalid || undefined}>
-      <FormLabel htmlFor={id} id={labelId}>
-        {field.label}
-        {!readOnly && required && <RequiredMark />}
-      </FormLabel>
-      <MaybeCode code={field.code || field.kind === "variable-value"}>
-        {readOnly ? (
-          <FieldValue
-            field={field}
-            value={value}
-            id={id}
-            labelId={labelId}
-            entryType={entryType}
-          />
-        ) : (
-          <Control
-            field={field}
-            value={value}
-            entryType={entryType}
-            onChange={onChange}
-            id={id}
-            text={value === undefined || value === null ? "" : String(value)}
-            invalid={invalid}
-            required={required}
-          />
-        )}
-      </MaybeCode>
-      {message}
+      {body}
+      {issue && (
+        <FieldMessage $blocking={issue.blocking}>{issue.message}</FieldMessage>
+      )}
     </FormGroup>
   );
 };

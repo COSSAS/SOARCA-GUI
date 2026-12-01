@@ -33,8 +33,10 @@ export const useWorkspaceState = (initialSelection: string[]) => {
     }
     // Wait for the panel to show the tab.
     requestAnimationFrame(() => {
-      const target =
-        rootRef.current?.querySelector<HTMLElement>("[data-invalid]");
+      const side = ownerId === PLAYBOOK_OWNER ? "right" : "left";
+      const target = rootRef.current?.querySelector<HTMLElement>(
+        `[data-panel="${side}"] [data-invalid]`,
+      );
       const control = target?.matches("button")
         ? target
         : target?.querySelector<HTMLElement>("input, textarea, select, button");

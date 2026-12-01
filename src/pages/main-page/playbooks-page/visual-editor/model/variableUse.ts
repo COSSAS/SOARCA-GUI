@@ -38,6 +38,3 @@ export const getVariableUse = (step: Step): VariableUse => {
   ];
   return { inputs, outputs };
 };
-
-export const usesVariables = (use: VariableUse) =>
-  use.inputs.length + use.outputs.length > 0;

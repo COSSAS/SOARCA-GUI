@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { validateVariableName } from "../model/resourceNames";
 import type { Field } from "../model/specs";
 import {
   generatedEntryId,
@@ -13,8 +14,12 @@ import {
   type Entry,
 } from "./entryModel";
 import { EntryModal } from "./EntryModal";
-import { EntryTable, RowActions, type EntryColumn } from "./EntryTable";
-import { ListHeading } from "./ListHeading";
+import {
+  EntryTable,
+  ListHeading,
+  RowActions,
+  type EntryColumn,
+} from "./EntryTable";
 import { useReferenceOptions } from "./panelForm";
 import { StoredResourceButton } from "./StoredResourcePicker";
 
@@ -161,36 +166,37 @@ export const EntryListEditor: React.FC<EntryListEditorProps> = ({
           />
         )}
       />
-      {open && (
+      {(open || (openId === "" && !readOnly)) && (
         <EntryModal
-          title={readOnly ? open.title : `Edit ${open.title}`}
+          title={
+            open
+              ? readOnly
+                ? open.title
+                : `Edit ${open.title}`
+              : `New ${itemLabel}`
+          }
           fields={fields}
-          entry={open.entry}
-          path={`${path}.${open.id}`}
-          stored={field.stored && { kind: field.stored, id: open.id }}
-          onSave={readOnly ? undefined : save}
-          onClose={() => setOpenId(undefined)}
-        />
-      )}
-      {openId === "" && !readOnly && (
-        <EntryModal
-          title={`New ${itemLabel}`}
-          fields={fields}
-          entry={newEntry()}
-          path={`${path}.new`}
+          entry={open ? open.entry : newEntry()}
+          path={`${path}.${open ? open.id : "new"}`}
+          stored={
+            open && field.stored
+              ? { kind: field.stored, id: open.id }
+              : undefined
+          }
           name={
-            isVariable
+            !open && isVariable
               ? {
                   toId: variableId,
                   validate: (id) =>
-                    pairs.some(([other]) => other === id)
-                      ? `${id} already exists`
-                      : undefined,
+                    validateVariableName(
+                      id,
+                      pairs.map(([other]) => other),
+                    ),
                 }
               : undefined
           }
-          saveLabel="Add"
-          onSave={save}
+          saveLabel={open ? undefined : "Add"}
+          onSave={open && readOnly ? undefined : save}
           onClose={() => setOpenId(undefined)}
         />
       )}

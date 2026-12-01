@@ -32,25 +32,28 @@ import {
   VariableType,
 } from "./RunPlaybookModal.styles";
 
+const formatStatus = (status: string) =>
+  (STATUS_LABELS as Record<string, string>)[status] ?? status;
+
 /** What keeps the playbook from running, except references in `fillable`. */
 const resolveProblems = (resolve: PlaybookResolve, fillable = new Set()) => {
   const unfilled = (resolve.unmapped ?? []).filter((ref) => !fillable.has(ref));
   return [
     ...(resolve.variables ?? [])
       .filter((variable) => variable.status !== "ok")
-      .map((variable) => `${variable.ref}: ${variable.status}`),
+      .map((variable) => `${variable.ref}: ${formatStatus(variable.status)}`),
     ...[
       ...(resolve.authentication_info ?? []),
       ...(resolve.targets ?? []),
     ].flatMap((object) => [
       ...(object.status === "ok"
         ? []
-        : [`${object.name || object.ref}: ${object.status}`]),
+        : [`${object.name || object.ref}: ${formatStatus(object.status)}`]),
       ...(object.fields ?? [])
         .filter((field) => field.status !== "ok")
         .map(
           (field) =>
-            `${object.name || object.ref} ${field.field}: ${field.status}`,
+            `${object.name || object.ref} ${field.field}: ${formatStatus(field.status)}`,
         ),
     ]),
     ...(unfilled.length ? [`Nothing fills: ${unfilled.join(", ")}`] : []),
@@ -91,6 +94,11 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
     resolve.data && !resolve.data.ready
       ? resolveProblems(resolve.data, new Set(askedVars.map(([key]) => key)))
       : [];
+  const unreadyWithoutDetails =
+    !!resolve.data &&
+    !resolve.data.ready &&
+    problems.length === 0 &&
+    askedVars.length === 0;
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(externalVars.map(([key, v]) => [key, v.value ?? ""])),
@@ -111,7 +119,11 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
   });
   const rejected = rejection(mutation.error);
   const close = () => !mutation.isPending && onClose();
-  const blocked = mutation.isPending || checking || problems.length > 0;
+  const blocked =
+    mutation.isPending ||
+    checking ||
+    problems.length > 0 ||
+    unreadyWithoutDetails;
 
   return (
     <Modal $isOpen={isOpen} $onClose={close} aria-label="Run playbook">
@@ -120,7 +132,7 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
         <Modal.CloseButton onClick={close} disabled={mutation.isPending} />
       </Modal.Header>
       <Modal.Body>
-        {(rejected || problems.length > 0) && (
+        {(rejected || problems.length > 0 || unreadyWithoutDetails) && (
           <NotificationCard $variant={ThemeVariant.Error} role="alert">
             <Text>
               {rejected
@@ -195,7 +207,7 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
         )}
       </Modal.Body>
       <Modal.Footer>
-        {!checking && !resolveFailed && statusKnown && askedVars.length === 0 ? (
+        {!checking && statusKnown && askedVars.length === 0 ? (
           <Button
             $variant={ThemeVariant.Success}
             onClick={() => mutation.mutate(undefined)}

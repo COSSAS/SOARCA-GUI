@@ -2,16 +2,16 @@ import styled from "styled-components";
 
 import { panelWidth } from "./SidePanel.styles";
 
-// Fills the content area so the page itself never scrolls.
-export const DetailPage = styled.div.attrs<{ "data-fill-height"?: boolean }>({
-  "data-fill-height": true,
-})`
+// Fills MainArea directly so panels scroll independently inside the viewport.
+export const DetailPage = styled.div`
+  overflow: hidden;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
 
-  height: 100%;
-  min-height: 30rem;
+  min-height: 0;
+  padding: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const DetailHeader = styled.header`

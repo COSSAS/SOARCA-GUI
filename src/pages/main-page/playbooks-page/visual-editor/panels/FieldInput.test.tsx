@@ -16,7 +16,7 @@ import { cacao20 } from "../model/specs/cacao-2.0";
 import { generatedEntryId } from "./entryModel";
 import { FieldInput } from "./FieldInput";
 import { PanelFormContext } from "./panelForm";
-import { WorkspaceContext } from "./workspaceContext";
+import { WorkspaceContext } from "../../workspace/workspaceContext";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -77,7 +77,6 @@ const renderFields = (
           jsonDrafts: {},
           issues: [],
           setJsonDraft,
-          focusStep: vi.fn(),
         }}
       >
         <PanelFormContext
@@ -436,6 +435,59 @@ describe("FieldInput", () => {
       ...value,
       __target_ip__: { type: "string", value: "10.0.0.1" },
     });
+  });
+
+  it("preserves other types on switch and drops cleared primary addresses cleanly", () => {
+    const onChange = vi.fn();
+    renderFields(
+      false,
+      [{ key: "address", label: "Address", kind: "address" }],
+      {
+        address: {
+          url: ["https://first.example", "https://extra.example"],
+          ipv4: ["192.0.2.1"],
+        },
+      },
+      onChange,
+    );
+    const select = screen.getByRole("combobox");
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    fireEvent.click(screen.getByText("ipv4"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Address" }).value,
+    ).toBe("192.0.2.1");
+
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    fireEvent.click(screen.getByText("url"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: "" },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      url: ["https://extra.example"],
+      ipv4: ["192.0.2.1"],
+    });
+  });
+
+  it("decodes command_b64 in read-only command details and preserves leading spaces while editing", () => {
+    const field = cacao20.stepTypes.action.fields.find(
+      (candidate) => candidate.key === "commands",
+    )!;
+    const { unmount } = renderFields(true, [field], {
+      commands: [{ type: "manual", command_b64: "ZW5jb2RlZA==" }],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show command Command 1" }),
+    );
+    expect(screen.getByRole("dialog").textContent).toContain("encoded");
+    unmount();
+
+    const onChange = vi.fn();
+    renderFields(false, [fields[0]], { name: "Step" }, onChange);
+    fireEvent.change(screen.getByLabelText(/Name/), {
+      target: { value: " Step" },
+    });
+    expect(onChange).toHaveBeenCalledWith(" Step");
   });
 
   it("shows an empty entry list as not set while read-only", () => {

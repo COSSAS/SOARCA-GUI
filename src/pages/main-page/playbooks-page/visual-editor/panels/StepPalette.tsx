@@ -105,7 +105,7 @@ export const StepPalette: React.FC<StepPaletteProps> = ({
           {Object.entries(spec.stepTypes).map(([type, definition]) => (
             <PaletteItem
               key={type}
-              draggable
+              draggable={canAddStep(playbook, type)}
               disabled={!canAddStep(playbook, type)}
               aria-label={`Add ${definition.label}`}
               title={

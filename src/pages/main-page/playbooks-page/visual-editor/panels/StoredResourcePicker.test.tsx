@@ -28,7 +28,10 @@ import type { CacaoResource } from "@/types";
 import { createEmptyPlaybook } from "../model/edits";
 import { PanelFormContext } from "./panelForm";
 import { StoredResourceButton } from "./StoredResourcePicker";
-import { WorkspaceContext, type WorkspaceChange } from "./workspaceContext";
+import {
+  WorkspaceContext,
+  type WorkspaceChange,
+} from "../../workspace/workspaceContext";
 
 vi.mock("@/api/store", () => ({
   getCacaoResources: vi.fn(),
@@ -90,7 +93,6 @@ const renderPicker = (permissions: Permission[], draft = playbook) => {
               change,
               jsonDrafts: {},
               setJsonDraft: vi.fn(),
-              focusStep: vi.fn(),
             }}
           >
             <PanelFormContext

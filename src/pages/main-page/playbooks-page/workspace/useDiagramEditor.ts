@@ -47,6 +47,14 @@ export const useDiagramEditor = (
     from?: Omit<Link, "target">,
   ) => {
     if (!canAddStep(playbook, type)) return;
+    if (from) {
+      const probe = {
+        ...playbook,
+        workflow: { ...playbook.workflow, __new__: { type } },
+      };
+      if (!canConnect(probe as Playbook, spec, { ...from, target: "__new__" }))
+        return;
+    }
     const id = newStepId(type);
     const step = { type, name: spec.stepTypes[type]?.label ?? type };
     edit((current) => {

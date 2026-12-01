@@ -27,7 +27,10 @@ import { createEmptyPlaybook } from "../model/edits";
 import { cacao20 } from "../model/specs/cacao-2.0";
 import { ExternalVariables } from "./ExternalVariables";
 import { PanelFormContext } from "./panelForm";
-import { WorkspaceContext, type WorkspaceChange } from "./workspaceContext";
+import {
+  WorkspaceContext,
+  type WorkspaceChange,
+} from "../../workspace/workspaceContext";
 
 vi.mock("@/api/store", () => ({
   resolvePlaybook: vi.fn(),
@@ -111,7 +114,6 @@ const renderEditor = (
               jsonDrafts: {},
               issues: [],
               setJsonDraft: vi.fn(),
-              focusStep: vi.fn(),
             }}
           >
             <PanelFormContext
@@ -335,5 +337,46 @@ describe("ExternalVariables", () => {
     expect(changeBindings?.({})).toEqual({
       __fw_api_user_3__: { variable: "fw-api-user" },
     });
+  });
+
+  it("clears the mapped source when External is unchecked on save", () => {
+    const change = vi.fn();
+    const playbook: Playbook = {
+      ...createEmptyPlaybook("cacao-2.0"),
+      playbook_variables: { __token__: { type: "string", external: true } },
+    };
+    renderEditor(
+      playbook,
+      { __token__: { secret: "api-token" } },
+      true,
+      change,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit external variable __token__" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "External" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const action = change.mock.calls[0][0] as WorkspaceChange;
+    expect(action.bindings?.({ __token__: { secret: "api-token" } })).toEqual(
+      {},
+    );
+  });
+
+  it("hides the External checkbox when editing a mapped variable without mapping:write", () => {
+    const playbook: Playbook = {
+      ...createEmptyPlaybook("cacao-2.0"),
+      playbook_variables: { __token__: { type: "string", external: true } },
+    };
+    renderEditor(
+      playbook,
+      { __token__: { secret: "api-token" } },
+      true,
+      vi.fn(),
+      false,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit external variable __token__" }),
+    );
+    expect(screen.queryByRole("checkbox", { name: "External" })).toBeNull();
   });
 });

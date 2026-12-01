@@ -87,7 +87,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
       return;
     }
     setError("");
-    updateMutation.mutate(validation.data);
+    updateMutation.mutate({ ...validation.data, id: playbookId });
   };
 
   const hasChanges = currentContent.trim() !== initialJsonContent.trim();
@@ -113,9 +113,6 @@ export const PlaybookJsonEditPage: React.FC = () => {
             <Text>Playbook not found</Text>
           ) : (
             <>
-              <Text>
-                Edit the playbook JSON below. The GUI checks it before saving.
-              </Text>
               <FormGroup>
                 <FormLabel htmlFor="playbook-json">
                   Playbook JSON

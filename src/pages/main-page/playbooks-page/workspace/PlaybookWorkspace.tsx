@@ -1,5 +1,5 @@
 import { IconDeviceFloppy, IconPencil, IconX } from "@tabler/icons-react";
-import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { ReactFlowProvider } from "@xyflow/react";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -9,6 +9,7 @@ import {
   ConfirmDialog,
   Icon,
   Spacer,
+  Text,
   ThemeVariant,
 } from "@/components";
 import type { Playbook } from "@/types";
@@ -21,23 +22,25 @@ import {
   PaletteOverlay,
 } from "./Workspace.styles";
 import { validatePlaybookJson } from "../utils";
-import { ANIMATED_FIT_VIEW_OPTIONS } from "../visual-editor/canvas/constants";
 import { FlowCanvas } from "../visual-editor/canvas/FlowCanvas";
 import { removeSteps } from "../visual-editor/model/edits";
 import { findSaveBlocker, getAllIssues } from "../visual-editor/model/rules";
-import type { MappingDraft } from "../visual-editor/model/savePlaybook";
-import { getSpec, type CacaoSpec } from "../visual-editor/model/specs";
+import {
+  getSpec,
+  SUPPORTED_SPEC_VERSIONS,
+  type CacaoSpec,
+} from "../visual-editor/model/specs";
 import { getInvalidDrafts } from "../visual-editor/panels/jsonDrafts";
 import { StepPalette } from "../visual-editor/panels/StepPalette";
-import {
-  WorkspaceContext,
-  type Workspace,
-} from "../visual-editor/panels/workspaceContext";
-import { UnsupportedSpec } from "./UnsupportedSpec";
+import { WorkspaceContext, type Workspace } from "./workspaceContext";
 import { useDiagramEditor } from "./useDiagramEditor";
 import { usePlaybookDraft } from "./usePlaybookDraft";
+import type { MappingDraft } from "./useSavePlaybook";
 import { useWorkspaceState } from "./useWorkspaceState";
 import { WorkspacePanels } from "./WorkspacePanels";
+
+type Confirm = { type: "cancel" } | { type: "deleteSteps"; ids: string[] };
+
 type Props = {
   /** The saved playbook, or the empty one of a new playbook. */
   playbook: Playbook;
@@ -73,8 +76,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
   const draft = usePlaybookDraft(base, baseSpec, { initialEditing, isNew });
   const { editing, playbook, bindings, dirty, edit } = draft;
   const [saving, setSaving] = useState(false);
-  const [removingIds, setRemovingIds] = useState<string[]>();
-  const { fitView } = useReactFlow();
+  const [confirm, setConfirm] = useState<Confirm>();
   const state = useWorkspaceState(
     base.workflow_start ? [base.workflow_start] : [],
   );
@@ -87,7 +89,14 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
     [state.selectedIds, playbook.workflow],
   );
 
-  const issues = getAllIssues(playbook, spec, new Set(Object.keys(bindings)));
+  const mappedVariables = useMemo(
+    () => new Set(Object.keys(bindings)),
+    [bindings],
+  );
+  const issues = useMemo(
+    () => getAllIssues(playbook, spec, mappedVariables),
+    [playbook, spec, mappedVariables],
+  );
   const invalidDrafts = getInvalidDrafts(draft.jsonDrafts, playbook);
   const errors =
     issues.filter((issue) => issue.blocking).length + invalidDrafts.length;
@@ -103,7 +112,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
     spec,
     edit,
     state.select,
-    setRemovingIds,
+    (ids) => setConfirm({ type: "deleteSteps", ids }),
   );
   const showFirstError = () => {
     const blocker = findSaveBlocker(issues, invalidDrafts);
@@ -131,9 +140,8 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
 
   // Leaving edit mode may not change the route, so the router blocker cannot ask.
   const handleCancel = () => {
-    if (dirty && !window.confirm("You have unsaved changes. Discard them?"))
-      return;
-    leaveEditing();
+    if (dirty) setConfirm({ type: "cancel" });
+    else leaveEditing();
   };
 
   const workspace: Workspace = {
@@ -145,14 +153,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
     change: draft.change,
     jsonDrafts: draft.jsonDrafts,
     setJsonDraft: draft.setJsonDraft,
-    focusStep: (stepId) => {
-      state.select([stepId]);
-      void fitView({ ...ANIMATED_FIT_VIEW_OPTIONS, nodes: [{ id: stepId }] });
-    },
   };
-  const removingNames = removingIds?.map(
-    (id) => playbook.workflow[id]?.name || id,
-  );
   const heading = title ?? base.name;
   const editButton = canEdit && (
     <Button $variant={ThemeVariant.Primary} $ghost onClick={draft.start}>
@@ -222,7 +223,9 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
           state={state}
           selected={selected}
           onRemoveStep={
-            editing ? (stepId) => setRemovingIds([stepId]) : undefined
+            editing
+              ? (stepId) => setConfirm({ type: "deleteSteps", ids: [stepId] })
+              : undefined
           }
         >
           {editing && (
@@ -238,30 +241,41 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
           <FlowCanvas
             playbook={playbook}
             spec={spec}
+            mappedVariables={mappedVariables}
             editor={editing ? diagramEditor : undefined}
             selectedIds={selected}
             onSelect={state.select}
           />
         </WorkspacePanels>
-        {removingIds && removingNames && (
+        {confirm && (
           <ConfirmDialog
             $isOpen
-            $title={removingIds.length === 1 ? "Delete step" : "Delete steps"}
-            $description={
-              removingIds.length === 1
-                ? `Delete "${removingNames[0]}" and its connections?`
-                : `Delete ${removingIds.length} steps and their connections?`
+            $title={
+              confirm.type === "cancel"
+                ? "Discard changes"
+                : confirm.ids.length === 1
+                  ? "Delete step"
+                  : "Delete steps"
             }
-            $confirmLabel="Delete"
+            $description={
+              confirm.type === "cancel"
+                ? "You have unsaved changes. Discard them?"
+                : confirm.ids.length === 1
+                  ? `Delete "${playbook.workflow[confirm.ids[0]]?.name || confirm.ids[0]}" and its connections?`
+                  : `Delete ${confirm.ids.length} steps and their connections?`
+            }
+            $confirmLabel={confirm.type === "cancel" ? "Discard" : "Delete"}
             $cancelLabel="Cancel"
             $confirmVariant={ThemeVariant.Error}
-            $onCancel={() => setRemovingIds(undefined)}
+            $onCancel={() => setConfirm(undefined)}
             $onConfirm={() => {
-              edit((p) => removeSteps(p, removingIds));
-              setRemovingIds(undefined);
+              if (confirm.type === "cancel") leaveEditing();
+              else edit((p) => removeSteps(p, confirm.ids));
+              setConfirm(undefined);
             }}
           />
         )}
+        {draft.leaveDialog}
       </DetailPage>
     </WorkspaceContext>
   );
@@ -273,7 +287,14 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
  */
 export const PlaybookWorkspace: React.FC<Props> = (props) => {
   const spec = getSpec(props.playbook.spec_version);
-  if (!spec) return <UnsupportedSpec version={props.playbook.spec_version} />;
+  if (!spec)
+    return (
+      <Text>
+        This playbook uses{" "}
+        {props.playbook.spec_version || "an unknown spec version"}. The editor
+        supports {SUPPORTED_SPEC_VERSIONS.join(", ")}.
+      </Text>
+    );
   return (
     <ReactFlowProvider>
       <WorkspaceContent {...props} baseSpec={spec} />

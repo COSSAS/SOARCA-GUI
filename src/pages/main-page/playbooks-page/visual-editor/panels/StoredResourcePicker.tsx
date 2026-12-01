@@ -29,7 +29,7 @@ import {
   type StoredSelection,
 } from "../model/storedResources";
 import { usePanelForm } from "./panelForm";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 const Picker = ({
   kind,
@@ -136,7 +136,12 @@ const Picker = ({
         )}
       </Modal.Body>
       <Modal.Footer>
-        <Button $variant={ThemeVariant.Primary} $ghost onClick={close}>
+        <Button
+          $variant={ThemeVariant.Primary}
+          $ghost
+          onClick={close}
+          disabled={mutation.isPending}
+        >
           Cancel
         </Button>
         <Button

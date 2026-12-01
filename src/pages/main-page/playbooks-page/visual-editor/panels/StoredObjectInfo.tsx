@@ -43,8 +43,7 @@ export const StoredObjectInfo = ({
     );
   if (query.error instanceof ApiError && query.error.status === 404)
     return null;
-  if (query.isLoading)
-    return <Text role="status">Checking stored resource...</Text>;
+  if (query.isLoading) return null;
   if (query.isError)
     return (
       <NotificationCard $variant={ThemeVariant.Error} role="alert">

@@ -8,21 +8,29 @@ import {
   FormGroup,
   FormLabel,
   Icon,
+  NotificationCard,
   Popover,
   ThemeSize,
+  ThemeVariant,
 } from "@/components";
 
 import { getExtraFields, setExtraFields, setField } from "../model/fields";
+import type { Issue } from "../model/rules";
 import type { Field, PanelTab } from "../model/specs";
 import { FieldInput } from "./FieldInput";
 import { JsonFieldsEditor } from "./JsonFieldsEditor";
 import {
   HelpSection,
   Hint,
+  IssueList,
+  PanelBody,
+  PanelHeader,
   SectionHeading,
   SectionTitle,
   SpecBadgeRow,
 } from "./Panel.styles";
+import { PanelFormContext, type PanelForm } from "./panelForm";
+import { PanelTabContent, PanelTabs } from "./PanelTabs";
 
 export type Update<T> = (change: (current: T) => T) => void;
 
@@ -43,36 +51,98 @@ const InfoValue = styled.span`
   white-space: nowrap;
 `;
 
+export const InfoPopover = ({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) => {
+  const id = `info-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <Popover
+      id={id}
+      $label={label}
+      $compact
+      $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
+    >
+      <HelpSection>
+        <Hint>{text}</Hint>
+      </HelpSection>
+    </Popover>
+  );
+};
+
+const Notice = ({
+  issues,
+  variant,
+}: {
+  issues: Issue[];
+  variant: ThemeVariant;
+}) =>
+  issues.length > 0 && (
+    <NotificationCard $variant={variant}>
+      <IssueList>
+        {issues.map((issue, index) => (
+          <li key={`${issue.field ?? ""}-${issue.message}-${index}`}>
+            {issue.message}
+          </li>
+        ))}
+      </IssueList>
+    </NotificationCard>
+  );
+
+/** Shared shell for the playbook and step side panels: form context, notices, tabs, and scroll area. */
+export const TabbedPanel = ({
+  form,
+  tabs,
+  onSelectTab,
+  children,
+}: {
+  form: PanelForm;
+  tabs: readonly PanelTab[];
+  onSelectTab: (tab: PanelTab) => void;
+  children: ReactNode;
+}) => {
+  const topIssues = form.issues.filter((issue) => !issue.field);
+  return (
+    <PanelFormContext value={form}>
+      <PanelBody>
+        <PanelHeader>
+          <Notice
+            issues={topIssues.filter((issue) => issue.blocking)}
+            variant={ThemeVariant.Error}
+          />
+          <Notice
+            issues={topIssues.filter((issue) => !issue.blocking)}
+            variant={ThemeVariant.Warning}
+          />
+          <PanelTabs tabs={tabs} onSelectTab={onSelectTab} />
+        </PanelHeader>
+        <PanelTabContent>{children}</PanelTabContent>
+      </PanelBody>
+    </PanelFormContext>
+  );
+};
+
 /** A group of fields. Without a title it is the tab's main group, which the tab already names. */
 export const Section: React.FC<{
   title?: string;
   info?: string;
   children: ReactNode;
-}> = ({ title, info, children }) => {
-  const id = `section-info-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return (
-    <SectionBox aria-label={title}>
-      {title && (
-        <SectionHeading>
-          <SectionTitle>{title}</SectionTitle>
-          {info && (
-            <Popover
-              id={id}
-              $label={`About ${title.toLowerCase()}`}
-              $compact
-              $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
-            >
-              <HelpSection>
-                <Hint>{info}</Hint>
-              </HelpSection>
-            </Popover>
-          )}
-        </SectionHeading>
-      )}
-      {children}
-    </SectionBox>
-  );
-};
+}> = ({ title, info, children }) => (
+  <SectionBox aria-label={title}>
+    {title && (
+      <SectionHeading>
+        <SectionTitle>{title}</SectionTitle>
+        {info && (
+          <InfoPopover label={`About ${title.toLowerCase()}`} text={info} />
+        )}
+      </SectionHeading>
+    )}
+    {children}
+  </SectionBox>
+);
 
 const isListField = (field: Field) =>
   field.kind === "entries" || field.kind === "items";

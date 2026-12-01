@@ -1,23 +1,11 @@
 import { useId } from "react";
-import { IconInfoCircle } from "@tabler/icons-react";
 
-import {
-  CodeEditor,
-  FormGroup,
-  FormLabel,
-  Icon,
-  Popover,
-  ThemeSize,
-} from "@/components";
+import { CodeEditor, FormGroup, FormLabel } from "@/components";
 
-import {
-  FieldMessage,
-  HelpSection,
-  Hint,
-  SectionHeading,
-} from "./Panel.styles";
+import { FieldMessage, SectionHeading } from "./Panel.styles";
+import { InfoPopover } from "./panelSections";
 import { usePanelForm } from "./panelForm";
-import { useWorkspace } from "./workspaceContext";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 type JsonFieldsEditorProps = {
   label: string;
@@ -58,7 +46,6 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   onChange,
 }) => {
   const id = useId();
-  const infoId = `json-info-${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const { ownerId, tab, readOnly } = usePanelForm();
   const { jsonDrafts, setJsonDraft: setDraft } = useWorkspace();
   const draftId = `${ownerId}/${path}`;
@@ -87,16 +74,7 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
       <SectionHeading>
         <FormLabel htmlFor={id}>{label}</FormLabel>
         {hint && (
-          <Popover
-            id={infoId}
-            $label={`About ${label.toLowerCase()}`}
-            $compact
-            $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
-          >
-            <HelpSection>
-              <Hint>{hint}</Hint>
-            </HelpSection>
-          </Popover>
+          <InfoPopover label={`About ${label.toLowerCase()}`} text={hint} />
         )}
       </SectionHeading>
       <CodeEditor

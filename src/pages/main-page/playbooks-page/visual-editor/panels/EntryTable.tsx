@@ -1,10 +1,16 @@
-import { IconEye, IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconEye, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import styled from "styled-components";
 
 import { ConfirmDialog, IconButton, ThemeVariant } from "@/components";
 
-import { IssueCount, NotSetText } from "./Panel.styles";
+import {
+  IssueCount,
+  ListHeadingRow,
+  NotSetText,
+  SectionHeading,
+  SectionTitle,
+} from "./Panel.styles";
 import { useEntryIssues } from "./panelForm";
 
 const Table = styled.table<{ $actionSlots?: number }>`
@@ -117,7 +123,7 @@ export const EntryTable = <T,>({
   actionSlots,
 }: EntryTableProps<T>) => {
   if (!rows.length) return <Empty aria-labelledby={labelId}>Not set</Empty>;
-  const fillCount = columns.filter((column) => !column.width).length;
+  const fillCount = columns.filter((column) => !column.width).length || 1;
   return (
     <Table aria-labelledby={labelId} $actionSlots={actionSlots}>
       <thead>
@@ -241,3 +247,43 @@ export const RowActions: React.FC<RowActionsProps> = ({
     </>
   );
 };
+
+/** A list's title with its add button. The row is as tall with or without the button. */
+export const ListHeading = ({
+  id,
+  children,
+  extra,
+  actions,
+  itemLabel,
+  onNew,
+}: {
+  /** Id of the title, to name the list below it. */
+  id?: string;
+  children: React.ReactNode;
+  /** Info icon or other controls after the title. */
+  extra?: React.ReactNode;
+  actions?: React.ReactNode;
+  /** What the add button adds, e.g. "variable". */
+  itemLabel: string;
+  /** Leave out to hide the add button. */
+  onNew?: () => void;
+}) => (
+  <ListHeadingRow>
+    <SectionHeading>
+      <SectionTitle id={id}>{children}</SectionTitle>
+      {extra}
+    </SectionHeading>
+    {(actions || onNew) && (
+      <SectionHeading>
+        {actions}
+        {onNew && (
+          <IconButton
+            $icon={IconPlus}
+            $label={`New ${itemLabel}`}
+            onClick={onNew}
+          />
+        )}
+      </SectionHeading>
+    )}
+  </ListHeadingRow>
+);

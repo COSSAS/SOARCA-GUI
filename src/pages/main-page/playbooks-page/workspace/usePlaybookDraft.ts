@@ -1,20 +1,21 @@
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 
+import { mappingSources, sameMappingSources } from "@/api/mappingSources";
+import { storeQueries } from "@/api/storeQueries";
+import { getErrorFromApiResponse } from "@/api/utils";
+import { useAuth } from "@/auth/AuthContext";
+import { Permissions } from "@/auth/permissions";
 import type { Playbook } from "@/types";
 
 import { setPositions } from "../visual-editor/model/coordinates";
 import type { EditPlaybook } from "../visual-editor/model/editor";
 import { getPositions } from "../visual-editor/model/layout";
-import { sameMappingSources } from "@/api/mappingSources";
-import type { MappingDraft } from "../visual-editor/model/savePlaybook";
 import type { CacaoSpec } from "../visual-editor/model/specs";
 import type { JsonDraft } from "../visual-editor/panels/jsonDrafts";
-import type {
-  Bindings,
-  WorkspaceChange,
-} from "../visual-editor/panels/workspaceContext";
-import { usePlaybookMapping } from "./usePlaybookMapping";
 import { useUnsavedChanges } from "./useUnsavedChanges";
+import type { MappingDraft } from "./useSavePlaybook";
+import type { Bindings, WorkspaceChange } from "./workspaceContext";
 
 type Draft = {
   original: Playbook;
@@ -39,19 +40,52 @@ export const usePlaybookDraft = (
   baseSpec: CacaoSpec,
   { initialEditing, isNew }: { initialEditing: boolean; isNew: boolean },
 ) => {
+  const { can } = useAuth();
   const [draft, setDraft] = useState<Draft | undefined>(() =>
     initialEditing ? startDraft(base, baseSpec) : undefined,
   );
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, JsonDraft>>({});
-  const mapping = usePlaybookMapping(isNew ? undefined : base.id);
+
+  const playbookId = isNew ? undefined : base.id;
+  const canRead = can(Permissions.MappingRead);
+  const canWrite = can(Permissions.MappingWrite);
+  const mappingQuery = useQuery({
+    ...storeQueries.mapping(playbookId ?? ""),
+    enabled: !!playbookId && canRead,
+  });
+  const mappingError = mappingQuery.isError
+    ? getErrorFromApiResponse(mappingQuery.error).message ||
+      "Could not load stored resource mappings."
+    : undefined;
+  const mappingLoaded = !playbookId || mappingQuery.data !== undefined;
+  const savedMapping = useMemo(
+    () => mappingSources(mappingQuery.data?.variables),
+    [mappingQuery.data?.variables],
+  );
+  const mapping = {
+    saved: savedMapping,
+    version: mappingQuery.data?.version ?? 0,
+    canRead,
+    canEdit: canRead && canWrite && mappingLoaded && !mappingError,
+    loading:
+      !!playbookId &&
+      canRead &&
+      mappingQuery.data === undefined &&
+      !mappingError,
+    error: mappingError,
+  };
 
   const bindings = draft?.bindings ?? mapping.saved;
   const mappingChanged =
     !!draft?.bindings &&
     !sameMappingSources(draft.bindings, draft.mappingBase?.sources ?? {});
+  const hasInvalidJson = Object.values(jsonDrafts).some(
+    (entry) => !!entry.error,
+  );
   const dirty =
-    !!draft && (draft.playbook !== draft.original || mappingChanged);
-  const markSaved = useUnsavedChanges(dirty);
+    !!draft &&
+    (draft.playbook !== draft.original || mappingChanged || hasInvalidJson);
+  const { markSaved, leaveDialog } = useUnsavedChanges(dirty);
 
   const change = ({ playbook, bindings: changeBindings }: WorkspaceChange) =>
     setDraft(
@@ -98,6 +132,7 @@ export const usePlaybookDraft = (
     bindings,
     mapping,
     dirty,
+    leaveDialog,
     jsonDrafts,
     setJsonDraft: (id: string, next: JsonDraft) =>
       setJsonDrafts((current) => ({ ...current, [id]: next })),

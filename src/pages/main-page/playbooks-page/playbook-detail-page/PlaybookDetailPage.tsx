@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   IconArrowLeft,
   IconBraces,
@@ -13,22 +13,16 @@ import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import { playbookQueries } from "@/api/playbookQueries";
-import { deletePlaybook } from "@/api/playbooks";
-import { storeQueries } from "@/api/storeQueries";
-import { triggerPlaybookById } from "@/api/trigger";
 import { formatErrorForToast } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
-import { getExternalVariables } from "@/cacaoResources";
 import {
   Button,
   CardBody,
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
-  ConfirmDialog,
   ExportButton,
   Icon,
   Link,
@@ -39,12 +33,13 @@ import {
   ThemeSize,
   ThemeVariant,
 } from "@/components";
-import { Execution, Playbook } from "@/types";
+import { Playbook } from "@/types";
 import { PATHS } from "@/utils";
 
+import { usePlaybookActions } from "../usePlaybookActions";
 import { generatePlaybookFilename } from "../utils";
 import { useSavePlaybook } from "../workspace/useSavePlaybook";
-import { RunPlaybookModal } from "./RunPlaybookModal";
+import { DetailPage } from "../workspace/Workspace.styles";
 
 // It pulls in React Flow, so it loads after the playbook.
 const PlaybookWorkspace = lazy(() =>
@@ -53,18 +48,13 @@ const PlaybookWorkspace = lazy(() =>
   })),
 );
 
-const loading = (
-  <CenteredCardContent>
-    <Spinner $size={ThemeSize.Medium} />
-  </CenteredCardContent>
-);
+const loading = <Spinner $size={ThemeSize.Medium} />;
 
 /** Navigation state that opens the detail page in edit mode. */
 export type PlaybookDetailState = { editing?: boolean };
 
 export const PlaybookDetailPage: React.FC = () => {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const location = useLocation();
   const { playbookId = "" } = useParams();
 
@@ -78,85 +68,40 @@ export const PlaybookDetailPage: React.FC = () => {
   // Set before leaving, so the workspace unmounts and its unsaved-changes prompt stays quiet.
   const [deleted, setDeleted] = useState(false);
 
-  const [openRunConfirm, setOpenRunConfirm] = useState(false);
-  const [openRunModal, setOpenRunModal] = useState(false);
-  const [openDeleteConfirm, setOpenDeleteConfirm] = useState(false);
-
-  const navigateToExecution = (data: Execution) => {
-    if (data?.execution_id) {
-      navigate(
-        PATHS.MONITORING.DETAIL.replace(":executionId", data.execution_id),
-      );
-    } else {
-      navigate(PATHS.MONITORING.BASE);
-    }
-  };
-
-  const mutation = useMutation({
-    mutationFn: () => triggerPlaybookById(playbookId),
-    onSuccess: (data: Execution) => {
-      toast.success("Playbook started");
-      navigateToExecution(data);
-    },
-    onError: (err: Error) => {
-      toast.error(formatErrorForToast(err, "Failed to trigger playbook"));
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deletePlaybook(playbookId),
-    onSuccess: () => {
-      toast.success("Playbook deleted");
-      flushSync(() => setDeleted(true));
-
-      navigate(PATHS.PLAYBOOKS.BASE);
-      queryClient.removeQueries({
-        queryKey: playbookQueries.detail(playbookId).queryKey,
-        exact: true,
-      });
-      queryClient.removeQueries({
-        queryKey: storeQueries.mapping(playbookId).queryKey,
-        exact: true,
-      });
-      queryClient.removeQueries({
-        queryKey: storeQueries.resolve(playbookId).queryKey,
-        exact: true,
-      });
-      queryClient.invalidateQueries({
-        queryKey: playbookQueries.list().queryKey,
-      });
-    },
-    onError: (err: Error) => {
-      toast.error(formatErrorForToast(err, "Failed to delete playbook"));
-    },
-  });
-
   const playbook: Playbook | undefined = query.data;
-  const hasExternalVars = getExternalVariables(playbook).length > 0;
+  const { openRun, openDelete, running, deleting, dialogs } =
+    usePlaybookActions(playbook, {
+      onDeleted: () => {
+        flushSync(() => setDeleted(true));
+        navigate(PATHS.PLAYBOOKS.BASE);
+      },
+    });
 
   if (query.isLoading) return loading;
   if (deleted) return null;
 
   if (query.isLoadingError || !playbook) {
     return (
-      <Spacer $direction="vertical" $gap="lg" $align="start">
-        <Link $to={PATHS.PLAYBOOKS.BASE}>
-          <Icon $icon={IconArrowLeft} />
-          Back to playbooks
-        </Link>
-        <CardContainer>
-          <CardHeader>
-            <CardTitle>Playbook</CardTitle>
-          </CardHeader>
-          <CardBody>
-            {query.isLoadingError ? (
-              <QueryError query={query} fallback="Could not load playbook" />
-            ) : (
-              <Text>Playbook not found</Text>
-            )}
-          </CardBody>
-        </CardContainer>
-      </Spacer>
+      <DetailPage>
+        <Spacer $direction="vertical" $gap="lg" $align="start">
+          <Link $to={PATHS.PLAYBOOKS.BASE}>
+            <Icon $icon={IconArrowLeft} />
+            Back to playbooks
+          </Link>
+          <CardContainer>
+            <CardHeader>
+              <CardTitle>Playbook</CardTitle>
+            </CardHeader>
+            <CardBody>
+              {query.isLoadingError ? (
+                <QueryError query={query} fallback="Could not load playbook" />
+              ) : (
+                <Text>Playbook not found</Text>
+              )}
+            </CardBody>
+          </CardContainer>
+        </Spacer>
+      </DetailPage>
     );
   }
 
@@ -184,8 +129,8 @@ export const PlaybookDetailPage: React.FC = () => {
         <Button
           $variant={ThemeVariant.Error}
           $ghost
-          onClick={() => setOpenDeleteConfirm(true)}
-          disabled={deleteMutation.isPending}
+          onClick={openDelete}
+          disabled={deleting}
         >
           <Icon $icon={IconTrash} />
           Delete
@@ -195,10 +140,8 @@ export const PlaybookDetailPage: React.FC = () => {
         <Button
           $variant={ThemeVariant.Success}
           $ghost
-          onClick={() =>
-            hasExternalVars ? setOpenRunModal(true) : setOpenRunConfirm(true)
-          }
-          disabled={mutation.isPending}
+          onClick={openRun}
+          disabled={running}
         >
           <Icon $icon={IconPlayerPlay} />
           Run
@@ -239,42 +182,7 @@ export const PlaybookDetailPage: React.FC = () => {
           }}
         />
       </Suspense>
-      <ConfirmDialog
-        $isOpen={openRunConfirm}
-        $title="Run playbook"
-        $description={`Run the playbook '${playbook.name}' now?`}
-        $confirmLabel="Run"
-        $cancelLabel="Cancel"
-        $confirmVariant={ThemeVariant.Success}
-        $isPending={mutation.isPending}
-        $onCancel={() => setOpenRunConfirm(false)}
-        $onConfirm={() => {
-          setOpenRunConfirm(false);
-          mutation.mutate();
-        }}
-      />
-      {openRunModal && (
-        <RunPlaybookModal
-          playbook={playbook}
-          isOpen={openRunModal}
-          onClose={() => setOpenRunModal(false)}
-          onSuccess={navigateToExecution}
-        />
-      )}
-      <ConfirmDialog
-        $isOpen={openDeleteConfirm}
-        $title="Delete playbook"
-        $description={`Delete the playbook '${playbook.name}'? This action cannot be undone.`}
-        $confirmLabel="Delete"
-        $cancelLabel="Cancel"
-        $confirmVariant={ThemeVariant.Error}
-        $isPending={deleteMutation.isPending}
-        $onCancel={() => setOpenDeleteConfirm(false)}
-        $onConfirm={() => {
-          setOpenDeleteConfirm(false);
-          deleteMutation.mutate();
-        }}
-      />
+      {dialogs}
     </>
   );
 };
