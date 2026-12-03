@@ -480,6 +480,12 @@ flowchart TB
 
 Usage of SOARCA-GUI is described here: https://cossas.github.io/SOARCA/docs/
 
+### Monitoring
+
+The execution list uses the same full-height layout and background as Resources,
+including when empty. The counters and table footer stay visible while execution
+rows scroll. Select a row to open its details.
+
 ### Visual playbook editor
 
 - Collapse either side panel with its chevron button. A primary-coloured canvas-facing border marks a collapsed panel.
