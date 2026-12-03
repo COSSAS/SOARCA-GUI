@@ -4,6 +4,11 @@ import { safeReturnPath } from "@/api/auth";
 import { getStepManualData } from "@/api/manual";
 import { getPlaybooks } from "@/api/playbooks";
 import { getReportOfExecutionById } from "@/api/reporter";
+import {
+  deleteCacaoResource,
+  deleteVariable,
+  updateVariableValue,
+} from "@/api/store";
 import { triggerPlaybookById } from "@/api/trigger";
 import { ApiError, shouldRetryApiRequest } from "@/api/utils";
 import { clearSignIn, getAccessToken, getProfile, signOut } from "@/auth/oidc";
@@ -210,6 +215,85 @@ describe("API path segments", () => {
       "/api/reporter/execution%3F%23%25",
       "/api/manual/execution%3F%23%25/step%2F%3F%23%25",
     ]);
+  });
+});
+
+describe("stored resource deletion", () => {
+  test.each([
+    {
+      label: "variable",
+      remove: () => deleteVariable("alpha"),
+      message:
+        "'alpha' is still mapped in: playbook--1. Remove those mappings first.",
+      instruction:
+        "This variable is still in use. Remove its mappings before deleting it.",
+    },
+    {
+      label: "target",
+      remove: () => deleteCacaoResource("target", "http-api--1"),
+      message: "This object is still referenced by: playbook--1.",
+      instruction:
+        "This target is still in use. Remove its references before deleting it.",
+    },
+    {
+      label: "authentication",
+      remove: () => deleteCacaoResource("authentication-info", "http-basic--1"),
+      message: "This object is still referenced by: playbook--1, http-api--1.",
+      instruction:
+        "This authentication is still in use. Remove its references before deleting it.",
+    },
+  ])(
+    "explains why a $label cannot be deleted and preserves its blocking references",
+    async ({ remove, message, instruction }) => {
+      const body = { status: 409, message };
+      vi.stubGlobal("fetch", respond(409, body));
+
+      await expect(remove()).rejects.toMatchObject({
+        status: 409,
+        message: `${instruction} ${message}`,
+        details: { message: `${instruction} ${message}` },
+        responseBody: body,
+      });
+    },
+  );
+
+  test.each([undefined, null, {}, { message: 42 }, { message: " " }])(
+    "explains a deletion conflict even when its response has no usable message: %j",
+    async (body) => {
+      vi.stubGlobal("fetch", respond(409, body));
+
+      await expect(deleteVariable("alpha")).rejects.toMatchObject({
+        status: 409,
+        message:
+          "This variable is still in use. Remove its mappings before deleting it.",
+      });
+    },
+  );
+
+  test.each([
+    [403, "You don't have permission to do this."],
+    [500, "The request couldn't be completed. Please try again."],
+  ])("keeps HTTP %i deletion errors generic", async (status, message) => {
+    vi.stubGlobal("fetch", respond(status, { message: "internal error" }));
+
+    await expect(deleteVariable("alpha")).rejects.toMatchObject({
+      status,
+      message,
+    });
+  });
+
+  test("does not describe an update version conflict as an in-use resource", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respond(409, { message: "Someone else changed 'alpha'." }),
+    );
+
+    await expect(
+      updateVariableValue("alpha", 1, "new value"),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: "The request couldn't be completed. Please try again.",
+    });
   });
 });
 

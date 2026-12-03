@@ -418,7 +418,6 @@ export const VariablesPage: React.FC = () => {
         $confirmLabel="Delete"
         $confirmVariant={ThemeVariant.Error}
         $isPending={remove.isPending}
-        // A 409 names the playbook mappings that still use the variable.
         $error={remove.error?.message}
         $onCancel={close}
         $onConfirm={() => activeVariable && remove.mutate(activeVariable.name)}

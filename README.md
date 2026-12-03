@@ -193,6 +193,11 @@ permissions to signed-in users because SOARCA does not issue them yet. The
 flag defaults to off, and the mock is not served by preview or production
 builds. Data resets on server restart.
 
+Deleting a variable, target or authentication that is still in use shows
+instructions to remove its mappings or references first. For these deletion
+conflicts (HTTP 409), the dialog also shows the API's explanation, including
+blocking references when provided. Other API errors keep their generic messages.
+
 ### Enable sign-in
 
 The GUI reads its login providers from `/auth-config.json`, a file you deploy

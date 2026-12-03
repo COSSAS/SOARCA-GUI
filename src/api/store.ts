@@ -24,6 +24,27 @@ import {
 
 const segment = (value: string) => encodeURIComponent(value);
 
+const deleteStoredResource = (url: string, conflictMessage: string) =>
+  deleteToApi(url).catch((error: unknown) => {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const body = error.responseBody;
+    const details =
+      body !== null &&
+      typeof body === "object" &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message.trim()
+        : "";
+    throw new ApiError(
+      error.status,
+      {
+        ...error.details,
+        message: details ? `${conflictMessage} ${details}` : conflictMessage,
+      },
+      body,
+    );
+  });
+
 export const getSecretBackend = () =>
   fetchFromApi<SecretBackend>(`/api/secret/backend`);
 
@@ -70,7 +91,10 @@ export const updateVariableDescription = (
   );
 
 export const deleteVariable = (variable: string) =>
-  deleteToApi(`/api/variable/${segment(variable)}`);
+  deleteStoredResource(
+    `/api/variable/${segment(variable)}`,
+    "This variable is still in use. Remove its mappings before deleting it.",
+  );
 
 /** Resolves to null when the playbook has no mapping yet. */
 export const getPlaybookMapping = (playbookId: string) =>
@@ -130,7 +154,10 @@ export const updateCacaoResource = <K extends CacaoResourceKind>(
   });
 
 export const deleteCacaoResource = (kind: CacaoResourceKind, id: string) =>
-  deleteToApi(cacaoPath(kind, id));
+  deleteStoredResource(
+    cacaoPath(kind, id),
+    `This ${kind === "target" ? "target" : "authentication"} is still in use. Remove its references before deleting it.`,
+  );
 
 const cacaoMappingPath = (kind: CacaoResourceKind, id: string) =>
   `${cacaoPath(kind, id)}/mapping`;
