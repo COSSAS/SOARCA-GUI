@@ -7,7 +7,7 @@ export const triggerPlaybookById = (
 ) => {
   return mutationToApi<Execution>(
     HttpMutationMethod.POST,
-    `/api/trigger/playbook/${playbookId}`,
+    `/api/trigger/playbook/${encodeURIComponent(playbookId)}`,
     variables ?? {},
   );
 };

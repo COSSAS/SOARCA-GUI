@@ -1,5 +1,5 @@
 import { loginUrl } from "@/auth/login";
-import { getAccessToken } from "@/auth/oidc";
+import { getAccessToken, isSigningOut } from "@/auth/oidc";
 import { ErrorResponse } from "@/types";
 
 const statusMessages: Partial<Record<number, string>> = {
@@ -13,6 +13,7 @@ export const PRINCIPAL_URL = "/api/principal/permissions";
 
 // A full page load clears data cached for the previous user.
 export function redirectToLogin(reason?: "expired") {
+  if (reason === "expired" && isSigningOut()) return;
   const returnTo = location.pathname + location.search + location.hash;
   window.location.assign(loginUrl({ returnTo, reason }));
 }

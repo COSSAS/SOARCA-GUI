@@ -7,6 +7,22 @@ const providerKey = "soarca.auth.provider";
 // Per tab, so the callback knows where the user started, also when it fails.
 const returnToKey = "soarca.auth.return_to";
 let current: { stored: string; manager: UserManager } | undefined;
+let signingOut = false;
+
+export const isSigningOut = () => signingOut;
+export const resetSigningOut = () => {
+  signingOut = false;
+};
+
+export async function beginSignOut(): Promise<string> {
+  signingOut = true;
+  try {
+    return await signOut();
+  } catch (error) {
+    resetSigningOut();
+    throw error;
+  }
+}
 
 // Every tab reads and writes the sign-in under this lock. The lock is not
 // reentrant, so a locked task must not call the functions exported here.
