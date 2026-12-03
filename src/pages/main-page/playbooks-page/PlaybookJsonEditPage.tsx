@@ -14,10 +14,12 @@ import {
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
+  FormGroup,
+  FormLabel,
   Icon,
   Link,
   QueryError,
+  RequiredMark,
   Spacer,
   Spinner,
   Text,
@@ -39,11 +41,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
   const [jsonContent, setJsonContent] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
 
-  const query = useQuery({
-    ...playbookQueries.detail(playbookId),
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const query = useQuery(playbookQueries.detail(playbookId));
   const playbook = query.data;
 
   const updateMutation = useMutation({
@@ -89,7 +87,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
       return;
     }
     setError("");
-    updateMutation.mutate(validation.data);
+    updateMutation.mutate({ ...validation.data, id: playbookId });
   };
 
   const hasChanges = currentContent.trim() !== initialJsonContent.trim();
@@ -108,26 +106,29 @@ export const PlaybookJsonEditPage: React.FC = () => {
         </CardHeader>
         <CardBody>
           {query.isLoading ? (
-            <CenteredCardContent>
-              <Spinner $size={ThemeSize.Medium} />
-            </CenteredCardContent>
+            <Spinner $size={ThemeSize.Medium} />
           ) : query.isLoadingError ? (
             <QueryError query={query} fallback="Could not load playbook" />
           ) : !playbook ? (
             <Text>Playbook not found</Text>
           ) : (
             <>
-              <Text>
-                Edit the playbook JSON below. The GUI checks it before saving.
-              </Text>
-              <CodeEditor
-                $value={currentContent}
-                $onChange={handleChange}
-                placeholder="Edit your CACAO playbook JSON here..."
-                disabled={updateMutation.isPending}
-                $hasError={!!error}
-                $minHeight="500px"
-              />
+              <FormGroup>
+                <FormLabel htmlFor="playbook-json">
+                  Playbook JSON
+                  <RequiredMark />
+                </FormLabel>
+                <CodeEditor
+                  $inputId="playbook-json"
+                  $required
+                  $value={currentContent}
+                  $onChange={handleChange}
+                  placeholder="Edit your CACAO playbook JSON here..."
+                  disabled={updateMutation.isPending}
+                  $hasError={!!error}
+                  $minHeight="500px"
+                />
+              </FormGroup>
               {error && <ErrorMessage>{error}</ErrorMessage>}
               <ActionButtons>
                 <Button

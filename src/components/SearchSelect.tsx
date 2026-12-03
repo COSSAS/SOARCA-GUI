@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import ReactSelect, {
+  type MenuListProps,
   type MultiValue,
   type Props as ReactSelectProps,
   type SingleValue,
@@ -9,6 +10,7 @@ import ReactSelect, {
 import CreatableSelect from "react-select/creatable";
 import { styled, type DefaultTheme, useTheme } from "styled-components";
 
+import { ScrollArea } from "./ScrollArea";
 import { getControlSize, ThemeSize } from "./utils";
 
 export type SearchSelectOption = {
@@ -134,6 +136,36 @@ const SelectContainer = styled.div`
   min-width: 0;
 `;
 
+const SelectMenuScroll = styled(ScrollArea)`
+  --scroll-area-radius: ${({ theme }) => theme.radius.sm};
+
+  [data-radix-scroll-area-viewport] {
+    overscroll-behavior: contain;
+  }
+`;
+
+const SelectMenuBody = styled.div`
+  padding-block: 4px;
+`;
+
+const SelectMenuList = ({
+  children,
+  innerRef,
+  innerProps,
+  maxHeight,
+}: MenuListProps<Option, boolean>) => (
+  <SelectMenuScroll
+    ref={innerRef}
+    verticalOnly
+    style={{ maxHeight }}
+    {...innerProps}
+  >
+    <SelectMenuBody>{children}</SelectMenuBody>
+  </SelectMenuScroll>
+);
+
+const SELECT_COMPONENTS = { MenuList: SelectMenuList };
+
 /**
  * Searchable select built on react-select, styled like `Input`.
  * Values are plain strings. A value that is not in `$options` is shown as is.
@@ -201,6 +233,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
     menuPortalTarget: portalTarget ?? document.body,
     menuPosition: "fixed",
     menuPlacement: "auto",
+    components: SELECT_COMPONENTS,
     styles,
     theme: selectTheme,
   };

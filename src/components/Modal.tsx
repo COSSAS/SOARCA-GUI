@@ -173,11 +173,21 @@ interface ModalProps extends React.HTMLAttributes<HTMLDivElement> {
  *   <Modal.Footer><Button onClick={handleClose}>Close</Button></Modal.Footer>
  * </Modal>
  */
+const ModalForm = styled.form`
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  min-height: 0;
+`;
+
 export const Modal: React.FC<ModalProps> & {
   Header: typeof Header;
   Title: typeof Title;
   Body: typeof Body;
   Footer: typeof Footer;
+  Form: typeof ModalForm;
   CloseButton: typeof ModalCloseButton;
 } = ({
   $isOpen,
@@ -227,4 +237,5 @@ Modal.Header = Header;
 Modal.Title = Title;
 Modal.Body = Body;
 Modal.Footer = Footer;
+Modal.Form = ModalForm;
 Modal.CloseButton = ModalCloseButton;

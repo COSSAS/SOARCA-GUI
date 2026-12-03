@@ -4,19 +4,19 @@ import toast from "react-hot-toast";
 
 import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
+import { ApiError } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
 import { getExternalVariables, sourceLabel } from "@/cacaoResources";
 import {
   Button,
   Modal,
-  NotificationCard,
+  Notice,
+  QueryError,
   ReferenceStatusBadge,
   Spinner,
   STATUS_LABELS,
   Text,
-  ThemeSize,
   ThemeVariant,
   VariableInput,
 } from "@/components";
@@ -32,32 +32,32 @@ import {
   VariableType,
 } from "./RunPlaybookModal.styles";
 
-/**
- * Why SOARCA would refuse to start the playbook, or undefined when it can
- * start. The trigger accepts values for external variables that the mapping
- * does not fill, so those alone do not block a run: the form asks for them.
- */
-const notReadyReason = (
-  resolve: PlaybookResolve,
-  externals: Set<string>,
-): string | undefined => {
-  if (resolve.ready) return undefined;
-  if ((resolve.variables ?? []).some((v) => v.status !== "ok"))
-    return "Some mapped variables cannot be read. Fix them in the Mapping tab of the playbook before running it.";
-  const objects = [
-    ...(resolve.authentication_info ?? []),
-    ...(resolve.targets ?? []),
+const formatStatus = (status: string) =>
+  (STATUS_LABELS as Record<string, string>)[status] ?? status;
+
+/** What keeps the playbook from running, except references in `fillable`. */
+const resolveProblems = (resolve: PlaybookResolve, fillable = new Set()) => {
+  const unfilled = (resolve.unmapped ?? []).filter((ref) => !fillable.has(ref));
+  return [
+    ...(resolve.variables ?? [])
+      .filter((variable) => variable.status !== "ok")
+      .map((variable) => `${variable.ref}: ${formatStatus(variable.status)}`),
+    ...[
+      ...(resolve.authentication_info ?? []),
+      ...(resolve.targets ?? []),
+    ].flatMap((object) => [
+      ...(object.status === "ok"
+        ? []
+        : [`${object.name || object.ref}: ${formatStatus(object.status)}`]),
+      ...(object.fields ?? [])
+        .filter((field) => field.status !== "ok")
+        .map(
+          (field) =>
+            `${object.name || object.ref} ${field.field}: ${formatStatus(field.status)}`,
+        ),
+    ]),
+    ...(unfilled.length ? [`Nothing fills: ${unfilled.join(", ")}`] : []),
   ];
-  const objectsOk = objects.every(
-    (o) => o.status === "ok" && o.fields.every((f) => f.status === "ok"),
-  );
-  const unmapped = resolve.unmapped ?? [];
-  const unfilled = unmapped.filter((ref) => !externals.has(ref));
-  if (objectsOk && unfilled.length === 0 && unmapped.length > 0)
-    return undefined;
-  return `SOARCA reports that this playbook is not ready to run${
-    unfilled.length ? `. Nothing fills: ${unfilled.join(", ")}` : ""
-  }.`;
 };
 
 interface RunPlaybookModalProps {
@@ -74,8 +74,8 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
   onSuccess,
 }) => {
   const { can } = useAuth();
-  // Without mapping:read the GUI cannot see which variables SOARCA fills, so
-  // it asks for all of them. SOARCA names any mapped one it rejects.
+  // Without mapping:read the GUI cannot tell which external variables have a
+  // stored source, and SOARCA rejects a run that sends a mapped one.
   const canReadMapping = can(Permissions.MappingRead);
   const resolve = useQuery({
     ...storeQueries.resolve(playbook.id),
@@ -86,13 +86,19 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
   const mapped = new Map(
     (resolve.data?.variables ?? []).map((v) => [v.ref, v]),
   );
-
   const externalVars = getExternalVariables(playbook);
-  const notReady =
-    resolve.data &&
-    notReadyReason(resolve.data, new Set(externalVars.map(([key]) => key)));
-  // SOARCA fills mapped variables itself and rejects a run that sends them.
+  const statusKnown = !!resolve.data || externalVars.length === 0;
   const askedVars = externalVars.filter(([key]) => !mapped.has(key));
+  // The trigger body may fill the external variables the mapping does not.
+  const problems =
+    resolve.data && !resolve.data.ready
+      ? resolveProblems(resolve.data, new Set(askedVars.map(([key]) => key)))
+      : [];
+  const unreadyWithoutDetails =
+    !!resolve.data &&
+    !resolve.data.ready &&
+    problems.length === 0 &&
+    askedVars.length === 0;
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(externalVars.map(([key, v]) => [key, v.value ?? ""])),
@@ -106,74 +112,61 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
       onSuccess(data);
       onClose();
     },
-    onError: (err: Error) => {
-      toast.error(formatErrorForToast(err, "Failed to trigger playbook"));
-    },
   });
 
-  const handleValueChange = (key: string, value: string) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleRunWithVariables = () => {
-    mutation.mutate(
-      Object.fromEntries(
-        askedVars.map(([key, variable]) => [
-          key,
-          { type: variable.type, value: values[key] ?? "" },
-        ]),
-      ),
-    );
-  };
-
-  const handleRunWithoutVariables = () => {
-    mutation.mutate(undefined);
-  };
+  const rejected = rejection(mutation.error);
+  const close = () => !mutation.isPending && onClose();
+  const blocked =
+    mutation.isPending ||
+    checking ||
+    problems.length > 0 ||
+    unreadyWithoutDetails;
 
   return (
-    <Modal
-      $isOpen={isOpen}
-      $onClose={() => !mutation.isPending && onClose()}
-      aria-label="Run playbook"
-    >
+    <Modal $isOpen={isOpen} $onClose={close} aria-label="Run playbook">
       <Modal.Header>
         <Modal.Title>Run playbook</Modal.Title>
-        <Modal.CloseButton
-          onClick={() => !mutation.isPending && onClose()}
-          disabled={mutation.isPending}
-        />
+        <Modal.CloseButton onClick={close} disabled={mutation.isPending} />
       </Modal.Header>
       <Modal.Body>
-        {notReady && (
-          <NotificationCard $variant={ThemeVariant.Warning}>
-            <Text>{notReady}</Text>
-          </NotificationCard>
+        {(rejected || problems.length > 0 || unreadyWithoutDetails) && (
+          <Notice
+            variant={ThemeVariant.Error}
+            message="This playbook isn't ready to run."
+          >
+            {(rejected ? resolveProblems(rejected) : problems).map(
+              (problem) => (
+                <Text key={problem}>{problem}</Text>
+              ),
+            )}
+          </Notice>
+        )}
+        {mutation.error && !rejected && (
+          <Notice
+            variant={ThemeVariant.Error}
+            message={mutation.error.message}
+          />
         )}
         {resolveFailed && (
-          <NotificationCard $variant={ThemeVariant.Error}>
-            <Text>
-              Could not check which variables come from the playbook mapping
-              {`: ${getErrorFromApiResponse(resolve.error).message || "unknown error"}`}
-              . You can still run without variables.
-            </Text>
-            <Button
-              $size={ThemeSize.Small}
-              $ghost
-              disabled={resolve.isFetching}
-              onClick={() => void resolve.refetch()}
-            >
-              Try again
-            </Button>
-          </NotificationCard>
+          <QueryError
+            query={resolve}
+            fallback="Could not check the playbook's stored resources."
+          />
         )}
         {checking ? (
           <Spinner />
         ) : (
           <>
             <Description>
-              {askedVars.length > 0
-                ? "This playbook accepts external variables. Provide values below or run without setting any."
-                : "All external variables of this playbook come from stored secrets and variables."}
+              {!statusKnown
+                ? canReadMapping
+                  ? "Stored resource mapping status is unavailable. You can run without variables."
+                  : "You do not have permission to read resource mappings, so you can only run without variables."
+                : externalVars.length === 0
+                  ? "This playbook has no external variables."
+                  : askedVars.length > 0
+                    ? "This playbook accepts external variables. Provide values below or run without setting any."
+                    : "All external variables of this playbook come from stored secrets and variables."}
             </Description>
             <VariableList>
               {externalVars.map(([key, variable]) => {
@@ -191,14 +184,18 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
                           {source.status !== "ok" &&
                             `: ${STATUS_LABELS[source.status]}`}
                         </ReferenceStatusBadge>
-                      ) : (
+                      ) : statusKnown ? (
                         <VariableInput
                           variableKey={key}
                           type={variable.type}
                           value={values[key] ?? ""}
-                          disabled={mutation.isPending || resolveFailed}
-                          onChange={handleValueChange}
+                          disabled={mutation.isPending}
+                          onChange={(name, value) =>
+                            setValues((prev) => ({ ...prev, [name]: value }))
+                          }
                         />
+                      ) : (
+                        <Text>Mapping status hidden</Text>
                       )}
                     </VariableInputContainer>
                   </VariableRow>
@@ -209,11 +206,11 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
         )}
       </Modal.Body>
       <Modal.Footer>
-        {!checking && !resolveFailed && askedVars.length === 0 ? (
+        {!checking && statusKnown && askedVars.length === 0 ? (
           <Button
             $variant={ThemeVariant.Success}
-            onClick={handleRunWithoutVariables}
-            disabled={mutation.isPending || !!notReady}
+            onClick={() => mutation.mutate(undefined)}
+            disabled={blocked}
           >
             Run playbook
           </Button>
@@ -222,17 +219,24 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
             <Button
               $variant={ThemeVariant.Primary}
               $ghost
-              onClick={handleRunWithoutVariables}
-              disabled={mutation.isPending || checking || !!notReady}
+              onClick={() => mutation.mutate(undefined)}
+              disabled={blocked}
             >
               Run without variables
             </Button>
             <Button
               $variant={ThemeVariant.Success}
-              onClick={handleRunWithVariables}
-              disabled={
-                mutation.isPending || checking || resolveFailed || !!notReady
+              onClick={() =>
+                mutation.mutate(
+                  Object.fromEntries(
+                    askedVars.map(([key, variable]) => [
+                      key,
+                      { type: variable.type, value: values[key] ?? "" },
+                    ]),
+                  ),
+                )
               }
+              disabled={blocked || !statusKnown}
             >
               Run with variables
             </Button>
@@ -242,3 +246,13 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
     </Modal>
   );
 };
+
+/** The resolve body SOARCA sends with a 422 when the playbook is not ready. */
+const rejection = (error: unknown) =>
+  error instanceof ApiError &&
+  error.status === 422 &&
+  typeof error.responseBody === "object" &&
+  error.responseBody !== null &&
+  "ready" in error.responseBody
+    ? (error.responseBody as PlaybookResolve)
+    : undefined;

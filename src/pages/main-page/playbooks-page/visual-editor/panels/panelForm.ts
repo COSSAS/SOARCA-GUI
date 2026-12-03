@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { SearchSelectOption } from "@/components";
 import type { Playbook, Step } from "@/types";
 
+import type { JsonDraft } from "./jsonDrafts";
 import type { Issue } from "../model/rules";
 import { getReferenceOptions } from "../model/references";
 import type { PanelTab, ReferenceSource } from "../model/specs";
@@ -16,6 +17,11 @@ export type PanelForm = {
   ownerId: string;
   tab: PanelTab;
   issues: Issue[];
+  /** Fields show their values instead of inputs. */
+  readOnly: boolean;
+  /** JSON text that does not parse yet, by draft id. */
+  jsonDrafts: Record<string, JsonDraft>;
+  setJsonDraft: (id: string, draft: JsonDraft) => void;
 };
 
 export const PanelFormContext = createContext<PanelForm | undefined>(undefined);
@@ -32,8 +38,12 @@ export const usePanelIssue = (path: string): Issue | undefined =>
   usePanelForm().issues.find((issue) => issue.field === path);
 
 /** The issues of the fields inside an entry, e.g. all under "agent_definitions.soarca--1". */
-export const useEntryIssues = (path: string): Issue[] =>
-  usePanelForm().issues.filter((issue) => issue.field?.startsWith(`${path}.`));
+export const useEntryIssues = (path: string | undefined): Issue[] => {
+  const issues = useContext(PanelFormContext)?.issues ?? [];
+  return path
+    ? issues.filter((issue) => issue.field?.startsWith(`${path}.`))
+    : [];
+};
 
 /**
  * Options for a reference input. They come from the playbook and soarca.ts for

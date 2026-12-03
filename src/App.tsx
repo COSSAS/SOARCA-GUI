@@ -4,7 +4,7 @@ import { AuthGate, PermissionGate } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
 
 import { ToasterSetup } from "./ToasterSetup";
-import { CenteredCardContent, Spinner, ThemeSize } from "./components";
+import { Spinner, ThemeSize } from "./components";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
@@ -21,27 +21,14 @@ import { RESOURCE_TABS } from "./pages/main-page/store-pages/utils";
 import { PATHS } from "./utils";
 
 // The visual editor pulls in React Flow, so it is only loaded when opened.
-const PlaybookVisualEditPage = lazy(() =>
-  import("./pages/main-page/playbooks-page/visual-editor/pages/PlaybookVisualEditPage").then(
-    (m) => ({ default: m.PlaybookVisualEditPage }),
-  ),
-);
 const PlaybookVisualCreatePage = lazy(() =>
-  import("./pages/main-page/playbooks-page/visual-editor/pages/PlaybookVisualCreatePage").then(
+  import("./pages/main-page/playbooks-page/PlaybookVisualCreatePage").then(
     (m) => ({ default: m.PlaybookVisualCreatePage }),
   ),
 );
 
 const withSuspense = (page: React.ReactNode) => (
-  <Suspense
-    fallback={
-      <CenteredCardContent>
-        <Spinner $size={ThemeSize.Medium} />
-      </CenteredCardContent>
-    }
-  >
-    {page}
-  </Suspense>
+  <Suspense fallback={<Spinner $size={ThemeSize.Medium} />}>{page}</Suspense>
 );
 
 function App() {
@@ -112,10 +99,6 @@ function App() {
               <Route
                 path={PATHS.PLAYBOOKS.NEW}
                 element={withSuspense(<PlaybookVisualCreatePage />)}
-              />
-              <Route
-                path={PATHS.PLAYBOOKS.EDIT}
-                element={withSuspense(<PlaybookVisualEditPage />)}
               />
             </Route>
             {RESOURCE_TABS.map(({ path, permission }) => (

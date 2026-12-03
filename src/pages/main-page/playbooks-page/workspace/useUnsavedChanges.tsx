@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useBlocker } from "react-router";
 
+import { ConfirmDialog, ThemeVariant } from "@/components";
+
 export const useUnsavedChanges = (hasChanges: boolean) => {
   const saved = useRef(false);
   const blocker = useBlocker(
@@ -18,14 +20,28 @@ export const useUnsavedChanges = (hasChanges: boolean) => {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [hasChanges]);
 
+  // The page can stay open after a save, so the next edit is guarded again.
   useEffect(() => {
-    if (blocker.state !== "blocked") return;
-    if (window.confirm("You have unsaved changes. Leave without saving?"))
-      blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
+    if (!hasChanges) saved.current = false;
+  }, [hasChanges]);
 
-  return () => {
-    saved.current = true;
+  const leaveDialog = (
+    <ConfirmDialog
+      $isOpen={blocker.state === "blocked"}
+      $title="Unsaved changes"
+      $description="You have unsaved changes. Leave without saving?"
+      $confirmLabel="Leave"
+      $cancelLabel="Stay"
+      $confirmVariant={ThemeVariant.Error}
+      $onCancel={() => blocker.reset?.()}
+      $onConfirm={() => blocker.proceed?.()}
+    />
+  );
+
+  return {
+    markSaved: () => {
+      if (hasChanges) saved.current = true;
+    },
+    leaveDialog,
   };
 };

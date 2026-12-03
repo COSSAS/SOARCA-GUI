@@ -34,6 +34,8 @@ export const PopoverContent = styled.div<{ $anchorName: string }>`
     flip-inline,
     flip-block flip-inline;
 
+  overflow: hidden;
+
   inline-size: max-content;
   min-inline-size: min(10rem, calc(100vw - 1rem));
   max-inline-size: min(18rem, calc(100vw - 1rem));
@@ -61,6 +63,12 @@ export const PopoverContent = styled.div<{ $anchorName: string }>`
     max-block-size: calc(100dvh - 1rem);
     margin: 0;
   }
+`;
+
+export const PopoverBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.xs};
 `;
 
 export const PopoverItemButton = styled.button`

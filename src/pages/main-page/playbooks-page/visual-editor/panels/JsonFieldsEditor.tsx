@@ -1,9 +1,9 @@
 import { useId } from "react";
 
-import { CodeEditor } from "@/components";
+import { CodeEditor, FormGroup, FormLabel } from "@/components";
 
-import { useJsonDrafts } from "./jsonDrafts";
-import { FieldMessage, Hint, SectionTitle } from "./Panel.styles";
+import { FieldMessage, SectionHeading } from "./Panel.styles";
+import { InfoPopover } from "./panelSections";
 import { usePanelForm } from "./panelForm";
 
 type JsonFieldsEditorProps = {
@@ -30,6 +30,12 @@ const sameJson = (text: string, value: unknown) => {
   }
 };
 
+// Fits the text up to a limit, then scrolls. A code line is about 1.6rem, plus padding and border.
+const growingHeight = (text: string) => {
+  const lines = Math.min(Math.max(text.split("\n").length, 2), 16);
+  return `calc(${lines} * 1.6rem + 2rem)`;
+};
+
 /** JSON box for the fields that have no form input. Changes are applied as soon as the JSON is valid. */
 export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   label,
@@ -39,10 +45,15 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   onChange,
 }) => {
   const id = useId();
-  const { ownerId, tab } = usePanelForm();
-  const { drafts, setDraft } = useJsonDrafts();
+  const {
+    ownerId,
+    tab,
+    readOnly,
+    jsonDrafts,
+    setJsonDraft: setDraft,
+  } = usePanelForm();
   const draftId = `${ownerId}/${path}`;
-  const draft = drafts[draftId];
+  const draft = jsonDrafts[draftId];
   const error = draft?.error;
   // The typed text is kept while it is invalid or still matches the value, so
   // formatting is not reset while typing. Other changes show the new value.
@@ -63,19 +74,22 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   };
 
   return (
-    <div data-invalid={!!error || undefined}>
-      <SectionTitle as="label" htmlFor={id}>
-        {label}
-      </SectionTitle>
-      {hint && <Hint>{hint}</Hint>}
+    <FormGroup data-invalid={!!error || undefined}>
+      <SectionHeading>
+        <FormLabel htmlFor={id}>{label}</FormLabel>
+        {hint && (
+          <InfoPopover label={`About ${label.toLowerCase()}`} text={hint} />
+        )}
+      </SectionHeading>
       <CodeEditor
         $inputId={id}
         $value={text}
         $onChange={handleChange}
+        readOnly={readOnly}
         $hasError={!!error}
-        $minHeight="24rem"
+        $minHeight={growingHeight(text)}
       />
       {error && <FieldMessage $blocking>{error}</FieldMessage>}
-    </div>
+    </FormGroup>
   );
 };

@@ -172,6 +172,20 @@ describe("getAllIssues", () => {
       "playbook",
     ],
     [
+      "an ssh target with an empty primary address",
+      {
+        ...valid,
+        target_definitions: {
+          "ssh--1": {
+            type: "ssh",
+            name: "Host",
+            address: { ipv4: ["", "192.0.2.1"] },
+          },
+        },
+      } as Playbook,
+      "playbook",
+    ],
+    [
       "a start step that does not exist",
       { ...valid, workflow_start: "start--2" },
       "playbook",
@@ -207,19 +221,69 @@ describe("getAllIssues", () => {
         on_completion: "end--1",
       },
     });
+
     expect(getAllIssues(changed, cacao20)).toEqual([
       expect.objectContaining({ field: "commands.0.command", blocking: true }),
     ]);
+  });
+
+  it("warns about mapped outputs, assignments, and shadowing without blocking", () => {
+    const changed = {
+      ...valid,
+      playbook_variables: {
+        __token__: { type: "string", external: true },
+      },
+      workflow: {
+        ...valid.workflow,
+        "action--1": {
+          ...valid.workflow["action--1"],
+          out_args: ["__token__"],
+          step_variables: { __token__: { type: "string" } },
+          step_extensions: {
+            "extension-definition--abc": {
+              type: "soarca-assignment",
+              variable: "__token__",
+            },
+          },
+        },
+      },
+    } as Playbook;
+    const issues = getAllIssues(changed, cacao20, new Set(["__token__"]));
+    const warnings = issues.filter((issue) => !issue.blocking);
+    expect(warnings).toHaveLength(3);
+    expect(warnings.map((issue) => issue.message)).toEqual([
+      expect.stringContaining("cannot be written"),
+      expect.stringContaining("same name"),
+      expect.stringContaining("assigns to it"),
+    ]);
+    expect(findSaveBlocker(issues, [])).toBeUndefined();
+    expect(getAllIssues(changed, cacao20)).toEqual([]);
   });
 
   it("points the save blocker at the field", () => {
     expect(blockerOf({ ...valid, name: "" })).toEqual(
       expect.objectContaining({
         ownerId: "playbook",
-        tab: "metadata",
+        tab: "overview",
         field: "name",
       }),
     );
+  });
+
+  it("allows a single empty placeholder address used by stored mapped targets", () => {
+    const withMappedTarget = {
+      ...valid,
+      target_definitions: {
+        "http-api--1": {
+          type: "http-api",
+          name: "Stored API",
+          address: { url: [""] },
+        },
+      },
+    } as Playbook;
+    expect(
+      findSaveBlocker(getAllIssues(withMappedTarget, cacao20), []),
+    ).toBeUndefined();
   });
 
   it("blocks saving while a JSON box has invalid JSON", () => {
