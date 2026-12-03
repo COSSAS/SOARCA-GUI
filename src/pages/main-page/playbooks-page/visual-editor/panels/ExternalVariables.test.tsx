@@ -100,6 +100,7 @@ const renderEditor = (
             user: null,
             noAccess: false,
             isLoading: false,
+            isLoggingOut: false,
             isError: false,
             can: () => true,
             logout: vi.fn(),
