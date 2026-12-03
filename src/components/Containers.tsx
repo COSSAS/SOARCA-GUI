@@ -57,8 +57,4 @@ export const HeaderActions = styled.div`
     width: 15rem;
     max-width: 100%;
   }
-
-  > select {
-    width: 9rem;
-  }
 `;

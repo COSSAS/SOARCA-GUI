@@ -31,6 +31,8 @@ type CommonProps = {
   $disabled?: boolean;
   $loading?: boolean;
   $ariaLabel?: string;
+  title?: string;
+  $searchable?: boolean;
   $clearable?: boolean;
   $required?: boolean;
 };
@@ -175,6 +177,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
     "aria-label": props.$ariaLabel,
     required: props.$required,
     isMulti: !!props.$multi,
+    isSearchable: props.$searchable ?? true,
     isClearable: props.$clearable ?? true,
     placeholder: $placeholder ?? "Select…",
     value: props.$multi
@@ -205,6 +208,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = (props) => {
   return (
     <SelectContainer
       ref={containerRef}
+      title={props.title}
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") {
           escapeClosedMenu.current = menuOpen.current;

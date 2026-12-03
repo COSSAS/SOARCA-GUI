@@ -8,7 +8,6 @@ const StyledLink = styled.a<{ $subtle?: boolean }>`
   align-items: center;
 
   font: ${({ theme }) => theme.typography.body.font};
-  text-decoration: none;
   ${({ $subtle, theme }) =>
     $subtle
       ? `
