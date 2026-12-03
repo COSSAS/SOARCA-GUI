@@ -21,6 +21,7 @@ import { finishSignIn } from "@/auth/session";
 
 import {
   Button,
+  ButtonIndicator,
   FormContainer,
   Icon,
   ImageContainer,
@@ -158,6 +159,7 @@ export const LoginPage: React.FC = () => {
                 key={provider.id}
                 type="button"
                 $fullWidth
+                $loading={pendingProvider === provider.id}
                 // aria-disabled instead of disabled keeps keyboard focus
                 // on the clicked button; startSignIn ignores the clicks.
                 aria-disabled={pendingProvider !== null}
@@ -167,11 +169,7 @@ export const LoginPage: React.FC = () => {
                   <Icon $icon={providerIcons[provider.icon]} />
                   <span>{provider.label}</span>
                 </ProviderIdentity>
-                {pendingProvider === provider.id ? (
-                  <Spinner $inline />
-                ) : (
-                  <Icon $icon={IconArrowRight} className="provider-arrow" />
-                )}
+                <ButtonIndicator $icon={IconArrowRight} />
               </ProviderButton>
             ))}
           </>,
@@ -242,28 +240,7 @@ const CenteredSpinner = styled(Spinner)`
 `;
 
 const ProviderButton = styled(Button)`
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1.5rem;
-
-  > :last-child {
-    grid-column: 3;
-    justify-self: center;
-  }
-
-  .provider-arrow {
-    transform: translateX(-${({ theme }) => theme.spacing.xs});
-    opacity: 0;
-    transition:
-      opacity ${({ theme }) => theme.transitions.base},
-      transform ${({ theme }) => theme.transitions.base};
-  }
-
-  &:is(:hover, :focus-visible):not([aria-disabled="true"]) .provider-arrow {
-    transform: translateX(0);
-    opacity: 1;
-  }
-
-  &[aria-disabled="true"] {
+  &[aria-disabled="true"]:not([aria-busy="true"]) {
     pointer-events: none;
     opacity: ${({ theme }) => theme.interactions.disabledOpacity};
   }
@@ -271,7 +248,6 @@ const ProviderButton = styled(Button)`
 
 const ProviderIdentity = styled.span`
   display: inline-flex;
-  grid-column: 2;
   gap: inherit;
   align-items: center;
   justify-content: center;

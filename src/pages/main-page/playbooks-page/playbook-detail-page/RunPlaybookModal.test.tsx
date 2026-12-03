@@ -60,6 +60,7 @@ function renderModal(permissions?: Permission[]) {
             user: null,
             noAccess: false,
             isLoading: false,
+            isLoggingOut: false,
             isError: false,
             can: (permission) =>
               permissions ? permissions.includes(permission) : true,
