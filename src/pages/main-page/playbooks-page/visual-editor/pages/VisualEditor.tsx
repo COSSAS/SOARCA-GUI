@@ -31,7 +31,12 @@ import { PropertiesPanel } from "../panels/PropertiesPanel";
 import { StepPalette } from "../panels/StepPalette";
 import { usePlaybookDraft } from "./usePlaybookDraft";
 import { useUnsavedChanges } from "./useUnsavedChanges";
-import { EditorLayout, Toolbar, ToolbarTitle } from "./VisualEditor.styles";
+import {
+  EditorLayout,
+  EditorScroll,
+  Toolbar,
+  ToolbarTitle,
+} from "./VisualEditor.styles";
 
 type VisualEditorProps = {
   title: string;
@@ -155,97 +160,99 @@ const EditorContent: React.FC<VisualEditorProps> = ({
 
   return (
     <JsonDraftsContext value={jsonDrafts}>
-      <EditorLayout
-        $leftCollapsed={leftCollapsed}
-        $rightCollapsed={rightCollapsed}
-        inert={isSaving}
-      >
-        <Toolbar>
-          <ToolbarTitle>{title}</ToolbarTitle>
-          {errors > 0 && (
-            <Badge
-              $variant={ThemeVariant.Error}
-              $isClickable
-              title="SOARCA rejects the playbook until these are fixed. Click to show the first one"
-              onClick={showFirstError}
-            >
-              {errors} {errors === 1 ? "error" : "errors"}
-            </Badge>
-          )}
-          {warnings > 0 && (
-            <Badge
-              $variant={ThemeVariant.Warning}
-              title="Select the playbook or a step to see its warnings"
-            >
-              {warnings} {warnings === 1 ? "warning" : "warnings"}
-            </Badge>
-          )}
-          <Button
-            $variant={ThemeVariant.Primary}
-            $ghost
-            onClick={handleAutoLayout}
-          >
-            <Icon $icon={IconLayoutGrid} />
-            Auto layout
-          </Button>
-          <Button
-            $variant={ThemeVariant.Primary}
-            $ghost
-            onClick={onCancel}
-            disabled={isSaving}
-          >
-            Cancel
-          </Button>
-          <Button
-            $variant={ThemeVariant.Success}
-            onClick={handleSave}
-            disabled={isSaving || !hasChanges || errors > 0}
-          >
-            {saveLabel}
-          </Button>
-        </Toolbar>
-
-        <CollapsibleSidePanel
-          side="left"
-          label="step palette"
-          title="Steps"
-          collapsed={leftCollapsed}
-          onToggle={() => setLeftCollapsed((collapsed) => !collapsed)}
+      <EditorScroll horizontalOnly fillHeight>
+        <EditorLayout
+          $leftCollapsed={leftCollapsed}
+          $rightCollapsed={rightCollapsed}
+          inert={isSaving}
         >
-          <StepPalette
+          <Toolbar>
+            <ToolbarTitle>{title}</ToolbarTitle>
+            {errors > 0 && (
+              <Badge
+                $variant={ThemeVariant.Error}
+                $isClickable
+                title="SOARCA rejects the playbook until these are fixed. Click to show the first one"
+                onClick={showFirstError}
+              >
+                {errors} {errors === 1 ? "error" : "errors"}
+              </Badge>
+            )}
+            {warnings > 0 && (
+              <Badge
+                $variant={ThemeVariant.Warning}
+                title="Select the playbook or a step to see its warnings"
+              >
+                {warnings} {warnings === 1 ? "warning" : "warnings"}
+              </Badge>
+            )}
+            <Button
+              $variant={ThemeVariant.Primary}
+              $ghost
+              onClick={handleAutoLayout}
+            >
+              <Icon $icon={IconLayoutGrid} />
+              Auto layout
+            </Button>
+            <Button
+              $variant={ThemeVariant.Primary}
+              $ghost
+              onClick={onCancel}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              $variant={ThemeVariant.Success}
+              onClick={handleSave}
+              disabled={isSaving || !hasChanges || errors > 0}
+            >
+              {saveLabel}
+            </Button>
+          </Toolbar>
+
+          <CollapsibleSidePanel
+            side="left"
+            label="step palette"
+            title="Steps"
+            collapsed={leftCollapsed}
+            onToggle={() => setLeftCollapsed((collapsed) => !collapsed)}
+          >
+            <StepPalette
+              playbook={playbook}
+              spec={spec}
+              onAddStep={handleAddStep}
+            />
+          </CollapsibleSidePanel>
+
+          <FlowCanvas
             playbook={playbook}
             spec={spec}
-            onAddStep={handleAddStep}
+            editor={{
+              edit,
+              selectedIds: selected,
+              onSelect: setSelectedIds,
+              onAddStep: handleAddStep,
+              onAutoLayout: handleAutoLayout,
+              onDuplicateStep: handleDuplicateStep,
+            }}
           />
-        </CollapsibleSidePanel>
 
-        <FlowCanvas
-          playbook={playbook}
-          spec={spec}
-          editor={{
-            edit,
-            selectedIds: selected,
-            onSelect: setSelectedIds,
-            onAddStep: handleAddStep,
-            onAutoLayout: handleAutoLayout,
-            onDuplicateStep: handleDuplicateStep,
-          }}
-        />
-
-        <PropertiesPanel
-          playbook={playbook}
-          spec={spec}
-          selectedIds={selected}
-          edit={edit}
-          onSelect={setSelectedIds}
-          collapsed={rightCollapsed}
-          onToggle={() => setRightCollapsed((collapsed) => !collapsed)}
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          onChangeSpec={onChangeSpec && handleChangeSpec}
-          ref={propertiesRef}
-        />
-      </EditorLayout>
+          <PropertiesPanel
+            playbook={playbook}
+            spec={spec}
+            selectedIds={selected}
+            edit={edit}
+            onSelect={setSelectedIds}
+            collapsed={rightCollapsed}
+            onToggle={() => setRightCollapsed((collapsed) => !collapsed)}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            onChangeSpec={onChangeSpec && handleChangeSpec}
+            ref={propertiesRef}
+          />
+        </EditorLayout>
+      </EditorScroll>
     </JsonDraftsContext>
   );
 };

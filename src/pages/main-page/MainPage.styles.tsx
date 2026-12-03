@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { DetailsValue, Spacer } from "@/components";
+import { DetailsValue, ScrollArea, Spacer } from "@/components";
 
 export const AccountMenu = styled.div`
   margin-inline: -${({ theme }) => theme.spacing.xs};
@@ -70,26 +70,33 @@ export const AccountEmail = styled.span`
 
 export const MainWrapper = styled.div`
   overflow: hidden;
-  display: flex;
-  height: 100vh;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+
+  height: 100%;
 `;
 
-export const ContentArea = styled.div`
-  scrollbar-gutter: stable;
-
-  overflow: auto;
+export const MainArea = styled.main`
+  overflow: hidden;
   display: flex;
-  flex: 1;
   flex-direction: column;
 
   min-width: 0;
+  min-height: 0;
 
   background-color: ${({ theme }) => theme.colors.secondary.bg};
 `;
 
-export const MainContent = styled.main`
+export const PageScroll = styled(ScrollArea)`
   flex: 1;
+`;
+
+export const PaddedPage = styled.div`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
   min-width: 550px;
-  min-height: 0;
   padding: ${({ theme }) => theme.spacing.lg};
 `;

@@ -18,6 +18,7 @@ export * from "./NotificationCard";
 export * from "./Popover";
 export * from "./QueryError";
 export * from "./RadioGroup";
+export * from "./ScrollArea";
 export * from "./SearchSelect";
 export * from "./Sidebar";
 export * from "./Spacer";
@@ -25,6 +26,7 @@ export * from "./Spinner";
 export * from "./Table";
 export * from "./Tabs";
 export * from "./Typography";
+export * from "./VariableInput";
 
 export * from "./cards/index";
 export * from "./utils";

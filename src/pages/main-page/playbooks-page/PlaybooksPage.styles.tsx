@@ -157,15 +157,6 @@ export const PlaybookActions = styled.div`
   padding-left: ${({ theme }) => theme.spacing.md};
 `;
 
-export const HeaderActions = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-  align-items: center;
-
-  width: 100%;
-  max-width: 400px;
-`;
-
 export const PlaybookList = styled.div`
   display: flex;
   flex-direction: column;

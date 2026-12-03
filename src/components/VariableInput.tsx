@@ -1,4 +1,6 @@
-import { CodeEditor, Input, Select, ThemeSize } from "@/components";
+import { CodeEditor } from "./CodeEditor";
+import { Input, Select } from "./Form";
+import { ThemeSize } from "./utils";
 
 interface VariableInputProps {
   /** Id of the control, for a label's htmlFor. */
@@ -8,6 +10,7 @@ interface VariableInputProps {
   value: string;
   disabled?: boolean;
   $size?: ThemeSize;
+  $required?: boolean;
   onChange: (key: string, value: string) => void;
 }
 
@@ -81,6 +84,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
   value,
   disabled,
   $size,
+  $required,
   onChange,
 }) => {
   const change = (next: string) => onChange(variableKey, next);
@@ -94,6 +98,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           $value={value}
           onChange={(e) => change(e.target.value)}
           disabled={disabled}
+          aria-required={$required || undefined}
           $placeholder="Not set"
           $options={[
             { value: "true", label: "True" },
@@ -113,6 +118,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
             if (val === "" || /^0x[0-9a-fA-F]*$/.test(val)) change(val);
           }}
           disabled={disabled}
+          aria-required={$required || undefined}
           placeholder="0x..."
           pattern="^0x[0-9a-fA-F]*$"
         />
@@ -124,6 +130,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           $value={value}
           $onChange={change}
           disabled={disabled}
+          $required={$required}
           placeholder='{"key": "value"}'
           $hasError={isInvalidJson(value)}
           $minHeight="100px"
@@ -142,6 +149,7 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           value={value}
           onChange={(e) => change(e.target.value)}
           disabled={disabled}
+          aria-required={$required || undefined}
           placeholder={format.placeholder}
           pattern={format.pattern}
         />

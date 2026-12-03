@@ -1,7 +1,27 @@
 import { Button, Icon, ThemeSize, ThemeVariant } from "@/components";
 import { IconTrash, IconUpload } from "@tabler/icons-react";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useId, useState } from "react";
 import styled from "styled-components";
+
+const FileDropWrapper = styled.div`
+  position: relative;
+`;
+
+const HiddenInput = styled.input`
+  position: absolute;
+
+  overflow: hidden;
+
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+
+  white-space: nowrap;
+
+  clip-path: inset(50%);
+`;
 
 const DropZone = styled.div<{
   $isDragActive: boolean;
@@ -36,6 +56,12 @@ const DropZone = styled.div<{
   &:hover {
     border-color: ${({ theme }) => theme.colors.info.border};
     background-color: ${({ theme }) => theme.colors.info.bg};
+  }
+
+  input:focus-visible + label & {
+    border-color: ${({ theme }) => theme.colors.info.border};
+    outline: 2px solid ${({ theme }) => theme.colors.primary.main};
+    outline-offset: 2px;
   }
 
   /* Disabled state comes from the hidden file input right before the label. */
@@ -75,6 +101,8 @@ export interface FileDropProps extends React.HTMLAttributes<HTMLDivElement> {
   $accept?: string;
   disabled?: boolean;
   $hasError?: boolean;
+  $inputId?: string;
+  $required?: boolean;
 }
 
 /**
@@ -98,10 +126,13 @@ export const FileDrop: React.FC<FileDropProps> = ({
   $accept = ".json",
   disabled,
   $hasError = false,
+  $inputId,
+  $required,
   ...rest
 }) => {
   const [isDragActive, setIsDragActive] = useState(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const fallbackId = useId();
+  const inputId = $inputId ?? fallbackId;
 
   const readFile = useCallback(
     (file: File) => {
@@ -173,23 +204,20 @@ export const FileDrop: React.FC<FileDropProps> = ({
   );
 
   return (
-    <div {...rest}>
-      <input
-        ref={inputRef}
+    <FileDropWrapper {...rest}>
+      <HiddenInput
+        id={inputId}
         type="file"
         accept={$accept}
         onChange={handleFileSelect}
-        style={{ display: "none" }}
         disabled={disabled}
+        aria-required={$required || undefined}
       />
       <label
+        htmlFor={inputId}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => {
-          if (disabled) return;
-          inputRef.current?.click();
-        }}
       >
         <DropZone $isDragActive={isDragActive} $hasError={$hasError}>
           <Icon $icon={IconUpload} $size={ThemeSize.Large} />
@@ -214,7 +242,7 @@ export const FileDrop: React.FC<FileDropProps> = ({
           )}
         </DropZone>
       </label>
-    </div>
+    </FileDropWrapper>
   );
 };
 

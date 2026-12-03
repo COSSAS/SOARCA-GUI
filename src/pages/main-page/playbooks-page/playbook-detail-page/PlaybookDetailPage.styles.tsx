@@ -1,15 +1,19 @@
 import styled from "styled-components";
 
+import { ScrollArea } from "@/components";
+
 import { panelWidth } from "../visual-editor/pages/panelWidth";
 
-// Fills the content area so the page itself never scrolls.
+// Fills MainArea directly so panels scroll independently inside the viewport.
 export const DetailPage = styled.div`
+  overflow: hidden;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.lg};
 
-  height: 100%;
-  min-height: 30rem;
+  min-height: 0;
+  padding: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const DetailHeader = styled.header`
@@ -38,6 +42,10 @@ export const PageTitle = styled.h2`
   color: ${({ theme }) => theme.colors.text.primary};
   text-overflow: ellipsis;
   white-space: nowrap;
+`;
+
+export const DetailBodyScroll = styled(ScrollArea)`
+  flex: 1;
 `;
 
 // The step panel on the left is wide, so commands and scripts fit.

@@ -222,6 +222,16 @@ export const FormLabel = styled.label`
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
 
+const RequiredText = styled.span`
+  margin-left: ${({ theme }) => theme.spacing.md};
+  font: ${({ theme }) => theme.typography.small.font};
+  color: ${({ theme }) => theme.colors.error.text};
+`;
+
+export const RequiredMark = () => (
+  <RequiredText aria-hidden="true">Required</RequiredText>
+);
+
 /**
  * Form container wrapper that stacks form groups vertically with consistent spacing.
  * Provides a semantic form element with flexbox layout for predictable child alignment.

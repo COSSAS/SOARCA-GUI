@@ -138,6 +138,11 @@ export const theme = {
       rowText: "#1f2937",
       border: "#e5e7eb",
     },
+    modal: {
+      headerBg: "#3b82f6",
+      headerText: "#ffffff",
+      border: "#d9e8fb",
+    },
     palette: {
       primary: "#3b82f6",
       primaryDark: "#1f5fad",
@@ -348,11 +353,16 @@ export const darkTheme: Theme = {
       dark: "#6b7280",
     },
     table: {
-      headerBg: "#1e3a5f",
-      headerText: "#e5e7eb",
+      headerBg: "#171f2e",
+      headerText: "#d1d5db",
       rowEvenBg: "#111827",
       rowOddBg: "#1a2332",
       rowText: "#e5e7eb",
+      border: "#374151",
+    },
+    modal: {
+      headerBg: "#171f2e",
+      headerText: "#d1d5db",
       border: "#374151",
     },
     palette: {

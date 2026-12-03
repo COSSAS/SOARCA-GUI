@@ -1,13 +1,17 @@
 import styled from "styled-components";
 
-export const PopoverTrigger = styled.button<{ $anchorName: string }>`
+export const PopoverTrigger = styled.button<{
+  $anchorName: string;
+  $compact?: boolean;
+}>`
   anchor-name: ${({ $anchorName }) => $anchorName};
 
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-  padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.md}`};
+  padding: ${({ theme, $compact }) =>
+    $compact ? theme.spacing.xs : `${theme.spacing.sm} ${theme.spacing.md}`};
   border-radius: ${({ theme }) => theme.radius.md};
 
   &:hover {

@@ -18,6 +18,7 @@ import { PATHS } from "@/utils";
 import { getSpec } from "../model/specs";
 import { UnsupportedSpec } from "./UnsupportedSpec";
 import { VisualEditor } from "./VisualEditor";
+import { EditorFallback } from "./VisualEditor.styles";
 
 export const PlaybookVisualEditPage: React.FC = () => {
   const navigate = useNavigate();
@@ -63,12 +64,26 @@ export const PlaybookVisualEditPage: React.FC = () => {
     );
 
   if (query.isLoadingError)
-    return <QueryError query={query} fallback="Could not load playbook" />;
+    return (
+      <EditorFallback>
+        <QueryError query={query} fallback="Could not load playbook" />
+      </EditorFallback>
+    );
 
-  if (!playbook) return <Text>Playbook not found</Text>;
+  if (!playbook)
+    return (
+      <EditorFallback>
+        <Text>Playbook not found</Text>
+      </EditorFallback>
+    );
 
   const spec = getSpec(playbook.spec_version);
-  if (!spec) return <UnsupportedSpec version={playbook.spec_version} />;
+  if (!spec)
+    return (
+      <EditorFallback>
+        <UnsupportedSpec version={playbook.spec_version} />
+      </EditorFallback>
+    );
 
   return (
     <VisualEditor
