@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from "react";
+import styled from "styled-components";
 
 import { Badge } from "./Badge";
 import { ThemeVariant } from "./utils";
@@ -13,11 +14,10 @@ export const STATUS_LABELS: Record<ReferenceStatus, string> = {
   type_mismatch: "Type mismatch",
 };
 
-const STATUS_HINTS: Record<ReferenceStatus, string> = {
+export const STATUS_HINTS: Record<ReferenceStatus, string> = {
   ok: "The value can be read.",
   missing: "The source or the pinned version does not exist.",
-  deleted:
-    "This version was deleted. It can still be restored in the secret backend.",
+  deleted: "This version was deleted and can still be restored.",
   destroyed: "This version was destroyed and cannot be restored.",
   invalid: "SOARCA cannot read this secret.",
   type_mismatch: "The source type does not match the expected type.",
@@ -40,4 +40,46 @@ export const ReferenceStatusBadge = ({
   <Badge $variant={STATUS_VARIANTS[status]} title={STATUS_HINTS[status]}>
     {children}
   </Badge>
+);
+
+const StatusText = styled.span<{
+  $variant?: ThemeVariant;
+  $truncate?: boolean;
+}>`
+  overflow: ${({ $truncate }) => ($truncate ? "hidden" : "visible")};
+  flex-shrink: ${({ $truncate }) => ($truncate ? 1 : 0)};
+
+  min-width: 0;
+
+  font: ${({ theme }) => theme.typography.caption.font};
+  color: ${({ theme, $variant }) =>
+    $variant ? theme.colors[$variant].text : theme.colors.text.tertiary};
+  text-overflow: ${({ $truncate }) => ($truncate ? "ellipsis" : "clip")};
+  white-space: ${({ $truncate }) => ($truncate ? "nowrap" : "normal")};
+`;
+
+/** The same status as plain coloured text, for a dense list. Without a status the check failed. */
+export const ReferenceStatusText = ({
+  status,
+  title,
+  children,
+  truncate,
+  ariaLabel,
+}: PropsWithChildren<{
+  status?: ReferenceStatus;
+  title?: string;
+  truncate?: boolean;
+  ariaLabel?: string;
+}>) => (
+  <StatusText
+    $variant={status ? STATUS_VARIANTS[status] : undefined}
+    $truncate={truncate}
+    title={
+      title ??
+      (status ? STATUS_HINTS[status] : "SOARCA could not check this source.")
+    }
+    aria-label={ariaLabel}
+  >
+    {children ?? (status ? STATUS_LABELS[status] : "Unknown")}
+  </StatusText>
 );

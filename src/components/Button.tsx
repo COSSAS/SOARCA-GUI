@@ -1,4 +1,7 @@
-import styled from "styled-components";
+import { spin } from "@/theme/animations";
+import type { TablerIcon } from "@tabler/icons-react";
+import styled, { css } from "styled-components";
+import { Icon } from "./Icon";
 import {
   getControlSize,
   getVariantColors,
@@ -11,6 +14,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   $ghost?: boolean;
   $size?: ThemeSize;
   $fullWidth?: boolean;
+  $loading?: boolean;
 }
 
 /**
@@ -21,6 +25,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  * @param $ghost - When true, renders with transparent background and colored border/text. Hover fills with solid color. Defaults to false.
  * @param $size - Size preset, shared with Input and Select: "sm" (28px, 14px text), "md" (34px), "lg" (42px). Defaults to "md".
  * @param $fullWidth - When true the button takes the full width of its container, useful in forms. Defaults to false.
+ * @param $loading - Reserves space for a spinner and prevents activation while loading.
  * @example
  * // Primary full-width button
  * <Button $fullWidth onClick={handleSubmit}>Submit</Button>
@@ -31,7 +36,18 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  * // Large success button
  * <Button $variant="success" $size={ThemeSize.Large}>Complete Task</Button>
  */
-export const Button = styled.button<ButtonProps>`
+export const Button = styled.button.attrs<ButtonProps>(({ $loading }) => ({
+  ...($loading !== undefined ? { "aria-busy": $loading || undefined } : {}),
+  ...($loading
+    ? {
+        "aria-disabled": true,
+        onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+          event.preventDefault();
+          event.stopPropagation();
+        },
+      }
+    : {}),
+}))<ButtonProps>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -49,7 +65,7 @@ export const Button = styled.button<ButtonProps>`
 
   border-radius: ${({ theme }) => theme.radius.md};
 
-  ${({ $variant = ThemeVariant.Primary, $ghost, theme }) => {
+  ${({ $variant = ThemeVariant.Primary, $ghost, $loading, theme }) => {
     const colors = getVariantColors(theme, $variant);
     const darken = (amount: string) =>
       `color-mix(in srgb, ${colors.solidBg}, ${theme.colors.shade} ${amount})`;
@@ -63,17 +79,17 @@ export const Button = styled.button<ButtonProps>`
 
     // A filled button always has a border in the same color as its fill.
     return `
-      border: 1px solid ${$ghost ? colors.border : colors.solidBg};
-      background-color: ${$ghost ? "transparent" : colors.solidBg};
+      border: 1px solid ${$ghost && !$loading ? colors.border : colors.solidBg};
+      background-color: ${$ghost && !$loading ? "transparent" : colors.solidBg};
 
-      color: ${$ghost ? colors.border : colors.solidText};
+      color: ${$ghost && !$loading ? colors.border : colors.solidText};
 
-      &:hover:not(:disabled) {
+      &:hover:not(:disabled):not([aria-busy="true"]) {
         border-color: ${hoverBg};
         background-color: ${hoverBg};
       }
 
-      &:active:not(:disabled) {
+      &:active:not(:disabled):not([aria-busy="true"]) {
         border-color: ${activeBg};
         background-color: ${activeBg};
       }
@@ -81,7 +97,7 @@ export const Button = styled.button<ButtonProps>`
       ${
         $ghost
           ? `
-        &:is(:hover, :active):not(:disabled) {
+        &:is(:hover, :active):not(:disabled):not([aria-busy="true"]) {
           color: ${colors.solidText};
         }
       `
@@ -100,6 +116,63 @@ export const Button = styled.button<ButtonProps>`
     `;
   }}
 
+  ${({
+    $loading,
+    $size = ThemeSize.Medium,
+    $variant = ThemeVariant.Primary,
+    theme,
+  }) =>
+    $loading !== undefined &&
+    css`
+      --button-indicator-offset: calc(
+        ${getControlSize(theme, $size).paddingX} + 0.25rem
+      );
+
+      position: relative;
+      padding-inline: calc(${getControlSize(theme, $size).paddingX} + 1.5rem);
+
+      &::after {
+        content: "";
+
+        position: absolute;
+        top: calc(50% - 0.5rem);
+        right: var(--button-indicator-offset);
+
+        display: ${$loading ? "block" : "none"};
+
+        width: 1rem;
+        height: 1rem;
+        border: 2px solid ${getVariantColors(theme, $variant).solidText};
+        border-top-color: ${getVariantColors(theme, $variant).solidBg};
+        border-radius: 50%;
+
+        animation: ${spin} 0.8s linear infinite;
+      }
+
+      &:disabled::after {
+        border-top-color: ${theme.colors.gray[300]};
+      }
+
+      > .button-indicator {
+        position: absolute;
+        top: calc(50% - 0.5rem);
+        right: var(--button-indicator-offset);
+        transform: translateX(-${theme.spacing.xs});
+
+        opacity: 0;
+
+        transition:
+          opacity ${theme.transitions.base},
+          transform ${theme.transitions.base};
+      }
+
+      &:is(:hover, :focus-visible):not([aria-disabled="true"])
+        > .button-indicator {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    `}
+
   font: ${({ theme }) => theme.typography.bodyMedium.font};
   font-size: ${({ $size = ThemeSize.Medium, theme }) =>
     getControlSize(theme, $size).fontSize};
@@ -109,3 +182,7 @@ export const Button = styled.button<ButtonProps>`
     border-color ${({ theme }) => theme.transitions.fast},
     color ${({ theme }) => theme.transitions.fast};
 `;
+
+export const ButtonIndicator = ({ $icon }: { $icon: TablerIcon }) => (
+  <Icon $icon={$icon} className="button-indicator" />
+);

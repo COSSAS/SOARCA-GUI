@@ -11,6 +11,12 @@ export const RESOURCE_TABS = [
     permission: Permissions.VariableRead,
   },
   { path: PATHS.SECRETS, label: "Secrets", permission: Permissions.SecretRead },
+  {
+    path: PATHS.AUTHENTICATION_INFO,
+    label: "Authentication",
+    permission: Permissions.AuthenticationInfoRead,
+  },
+  { path: PATHS.TARGETS, label: "Targets", permission: Permissions.TargetRead },
 ] as const;
 
 export const resourceTabAt = (pathname: string) =>

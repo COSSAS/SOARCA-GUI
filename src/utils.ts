@@ -25,6 +25,8 @@ export const PATHS = {
   },
   SETTINGS: "/settings",
   SECRETS: "/secrets",
+  AUTHENTICATION_INFO: "/authentication-info",
+  TARGETS: "/targets",
   VARIABLES: "/variables",
   LOGIN: "/login",
   LOGIN_CALLBACK: "/login/callback",

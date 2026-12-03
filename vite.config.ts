@@ -10,7 +10,7 @@ import { defineConfig, loadEnv, type Connect, type Plugin } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 
 import { createStoreApi, isStoreRoute } from "./src/mock/storeApi";
-import type { Playbook, Variables } from "./src/types";
+import type { Playbook } from "./src/types";
 
 // Serves config/auth-config.json at runtime, like nginx does in production,
 // so provider changes need no rebuild.
@@ -35,16 +35,13 @@ const authConfig = (): Plugin => {
 };
 
 /**
- * Answers the secret, variable and mapping routes that SOARCA does not have
+ * Answers the secret, variable, CACAO and mapping routes that SOARCA does not have
  * yet (VITE_MOCK_STORE_API=true). Other /api requests still go to SOARCA.
  */
 const mockStoreApi = (backendUrl: string, verifySsl: boolean): Plugin => {
-  const loadPlaybookVariables = (id: string, authorization?: string) =>
-    new Promise<Variables | null>((resolve) => {
-      const url = new URL(
-        `playbook/${encodeURIComponent(id)}`,
-        `${backendUrl.replace(/\/$/, "")}/`,
-      );
+  const loadBackend = (route: string, authorization?: string) =>
+    new Promise<unknown>((resolve, reject) => {
+      const url = new URL(route, `${backendUrl.replace(/\/$/, "")}/`);
       const request = (url.protocol === "https:" ? https : http).get(
         url,
         {
@@ -55,20 +52,40 @@ const mockStoreApi = (backendUrl: string, verifySsl: boolean): Plugin => {
           let data = "";
           res.on("data", (chunk) => (data += chunk));
           res.on("end", () => {
-            if (res.statusCode !== 200) return resolve(null);
+            if (res.statusCode === 404) return resolve(null);
+            if (res.statusCode !== 200)
+              return reject(
+                new Error(`Could not load playbooks: HTTP ${res.statusCode}.`),
+              );
             try {
-              const playbook = JSON.parse(data) as Playbook;
-              resolve(playbook.playbook_variables ?? {});
+              resolve(JSON.parse(data) as unknown);
             } catch {
-              resolve(null);
+              reject(new Error("SOARCA returned invalid playbook JSON."));
             }
           });
         },
       );
-      request.on("error", () => resolve(null));
+      request.on("error", reject);
     });
 
-  const store = createStoreApi({ loadPlaybookVariables });
+  const loadPlaybook = async (id: string, authorization?: string) => {
+    const result = await loadBackend(
+      `playbook/${encodeURIComponent(id)}`,
+      authorization,
+    );
+    if (result === null) return null;
+    if (typeof result !== "object" || !("id" in result))
+      throw new Error("SOARCA returned an invalid playbook.");
+    return result as Playbook;
+  };
+  const loadPlaybooks = async (authorization?: string) => {
+    const result = await loadBackend("playbook/", authorization);
+    if (!Array.isArray(result))
+      throw new Error("SOARCA returned an invalid playbook list.");
+    return result as Playbook[];
+  };
+
+  const store = createStoreApi({ loadPlaybook, loadPlaybooks });
 
   const readBody = (req: Connect.IncomingMessage) =>
     new Promise<unknown>((resolve, reject) => {
@@ -121,6 +138,8 @@ const mockStoreApi = (backendUrl: string, verifySsl: boolean): Plugin => {
         // A short delay makes loading states visible, as with a real backend.
         await new Promise((r) => setTimeout(r, 250));
         res.statusCode = reply.status;
+        for (const [name, value] of Object.entries(reply.headers ?? {}))
+          res.setHeader(name, value);
         if (reply.body === undefined) return res.end();
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify(reply.body));

@@ -3,6 +3,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import styled from "styled-components";
 
+import { sameMappingSources } from "@/api/mappingSources";
 import { deletePlaybookMapping, savePlaybookMapping } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
 import { formatErrorForToast } from "@/api/utils";
@@ -109,25 +110,6 @@ const fromDraft = (
       }),
   );
 
-const sameSource = (a: MappingSource, b: MappingSource) => {
-  if ("secret" in a && "secret" in b)
-    return a.secret === b.secret && a.version === b.version;
-  if ("variable" in a && "variable" in b)
-    return a.variable === b.variable && a.version === b.version;
-  return false;
-};
-
-const sameMapping = (
-  a: Record<string, MappingSource>,
-  b: Record<string, MappingSource>,
-) => {
-  const keysA = Object.keys(a);
-  if (keysA.length !== Object.keys(b).length) return false;
-  return keysA.every(
-    (key) => Object.hasOwn(b, key) && sameSource(a[key], b[key]),
-  );
-};
-
 const StatusBadge = ({ resolved }: { resolved?: ResolvedVariable }) =>
   resolved ? (
     <ReferenceStatusBadge status={resolved.status}>
@@ -169,7 +151,7 @@ const MappingForm = ({
   );
 
   const nextVariables = fromDraft(current, externalKeys);
-  const changed = !sameMapping(nextVariables, mapping?.variables ?? {});
+  const changed = !sameMappingSources(nextVariables, mapping?.variables ?? {});
   const hasInvalidVersion = externals.some(([ref]) => {
     const entry = current[ref];
     return !!entry?.source && !isValidVersion(entry.version);
@@ -229,11 +211,6 @@ const MappingForm = ({
 
   return (
     <>
-      <Hint>
-        Take external variables from a stored secret or variable instead of
-        typing them at every run. Leave the version empty to always use the
-        latest one.
-      </Hint>
       <MappingList>
         {externals.map(([ref, variable]) => {
           const entry = current[ref];

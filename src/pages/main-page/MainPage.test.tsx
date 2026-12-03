@@ -68,6 +68,7 @@ it("keeps the account menu and settings theme controls in sync", () => {
               },
               noAccess: false,
               isLoading: false,
+              isLoggingOut: false,
               isError: false,
               can: () => false,
               logout,
@@ -116,6 +117,8 @@ it("keeps the account menu and settings theme controls in sync", () => {
     ).checked,
   ).toBe(true);
   const logoutButton = within(menu).getByRole("button", { name: "Log out" });
+  expect(logoutButton.querySelector(".tabler-icon-logout")).toBeTruthy();
+  expect(logoutButton.querySelector(".tabler-icon-arrow-right")).toBeNull();
   fireEvent.click(logoutButton);
   expect(logout).toHaveBeenCalledOnce();
 });

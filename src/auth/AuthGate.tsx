@@ -1,10 +1,12 @@
 import type { PropsWithChildren } from "react";
+import { IconLogout } from "@tabler/icons-react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthContext";
 import { loginUrl } from "@/auth/login";
 import type { Permission } from "@/auth/permissions";
 import {
   Button,
+  ButtonIndicator,
   CardTitle,
   CenteredCardContent,
   Link,
@@ -45,7 +47,7 @@ export function AuthStatus() {
 }
 
 export function NoAccess() {
-  const { logout } = useAuth();
+  const { logout, isLoggingOut } = useAuth();
   return (
     <NotificationCard $variant={ThemeVariant.Warning}>
       <CardTitle>No access to SOARCA</CardTitle>
@@ -53,7 +55,10 @@ export function NoAccess() {
         You are signed in, but your account has no SOARCA role. Ask your
         administrator to assign one, then sign in again.
       </Text>
-      <Button onClick={logout}>Log out</Button>
+      <Button onClick={logout} $loading={isLoggingOut}>
+        Log out
+        <ButtonIndicator $icon={IconLogout} />
+      </Button>
     </NotificationCard>
   );
 }
