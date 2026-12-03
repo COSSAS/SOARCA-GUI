@@ -4,8 +4,9 @@ import React, { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router";
 
-import { getPlaybookById, updatePlaybook } from "@/api/playbooks";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
+import { playbookQueries } from "@/api/playbookQueries";
+import { updatePlaybook } from "@/api/playbooks";
+import { formatErrorForToast } from "@/api/utils";
 import {
   Button,
   CardBody,
@@ -15,6 +16,7 @@ import {
   CenteredCardContent,
   Icon,
   Link,
+  QueryError,
   Spacer,
   Spinner,
   Text,
@@ -36,24 +38,23 @@ export const PlaybookJsonEditPage: React.FC = () => {
   const [jsonContent, setJsonContent] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
 
-  const {
-    data: playbook,
-    isLoading,
-    isError,
-    error: queryError,
-  } = useQuery({
-    queryKey: ["playbook", playbookId],
-    queryFn: () => getPlaybookById(playbookId),
-    enabled: !!playbookId,
+  const query = useQuery({
+    ...playbookQueries.detail(playbookId),
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const playbook = query.data;
 
   const updateMutation = useMutation({
     mutationFn: (data: Playbook) => updatePlaybook(playbookId, data),
     onSuccess: () => {
       toast.success("Playbook updated successfully!");
-      queryClient.invalidateQueries({ queryKey: ["playbook", playbookId] });
-      queryClient.invalidateQueries({ queryKey: ["playbooks"] });
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.detail(playbookId).queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.list().queryKey,
+      });
       navigate(detailPath);
     },
     onError: (err: Error) => {
@@ -99,17 +100,14 @@ export const PlaybookJsonEditPage: React.FC = () => {
           <CardTitle>Edit playbook JSON: {playbook?.name ?? "..."}</CardTitle>
         </CardHeader>
         <CardBody>
-          {isLoading ? (
+          {query.isLoading ? (
             <CenteredCardContent>
               <Spinner $size={ThemeSize.Medium} />
             </CenteredCardContent>
-          ) : isError || !playbook ? (
-            <Text>
-              {isError
-                ? getErrorFromApiResponse(queryError)?.message ||
-                  "Could not load playbook"
-                : "Playbook not found"}
-            </Text>
+          ) : query.isLoadingError ? (
+            <QueryError query={query} fallback="Could not load playbook" />
+          ) : !playbook ? (
+            <Text>Playbook not found</Text>
           ) : (
             <>
               <Text>

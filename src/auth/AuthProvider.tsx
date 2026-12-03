@@ -3,7 +3,7 @@ import { useEffect, useRef, type PropsWithChildren } from "react";
 import toast from "react-hot-toast";
 import { redirectToLogin } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
-import { signOut } from "@/auth/oidc";
+import { beginSignOut, isSigningOut, resetSigningOut } from "@/auth/oidc";
 import { loadSession } from "@/auth/session";
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -15,6 +15,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   });
   const data = session.data;
   const user = data?.user;
+
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) resetSigningOut();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   useEffect(() => {
     if (session.isRefetchError) {
@@ -43,14 +51,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // Only the initial check blocks; a failed background refetch keeps the cached user.
         isError: session.isLoadingError,
         can: (permission) => user?.permissions.includes(permission) ?? false,
-        logout: () =>
-          void signOut().then(
+        logout: () => {
+          if (isSigningOut()) return;
+          void beginSignOut().then(
             (url) => window.location.assign(url),
             () =>
               toast.error("Could not sign you out. Please try again.", {
                 id: "sign-out",
               }),
-          ),
+          );
+        },
         retry: () => void session.refetch(),
       }}
     >

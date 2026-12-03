@@ -86,6 +86,9 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(getAppVersion()),
     },
+    build: {
+      target: ["chrome117", "edge117", "firefox119", "safari17.4"],
+    },
     server: {
       proxy: {
         "/api": {

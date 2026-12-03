@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { safeReturnPath } from "@/api/auth";
+import { getStepManualData } from "@/api/manual";
 import { getPlaybooks } from "@/api/playbooks";
+import { getReportOfExecutionById } from "@/api/reporter";
+import { triggerPlaybookById } from "@/api/trigger";
 import { ApiError, shouldRetryApiRequest } from "@/api/utils";
 import { clearSignIn, getAccessToken, getProfile, signOut } from "@/auth/oidc";
 import { loadSession } from "@/auth/session";
@@ -191,6 +194,25 @@ describe("expired session", () => {
   });
 });
 
+describe("API path segments", () => {
+  test("encodes IDs separately for execution and manual requests", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({}),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    await triggerPlaybookById("playbook?#%");
+    await getReportOfExecutionById("execution?#%");
+    await getStepManualData("execution?#%", "step/?#%");
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/trigger/playbook/playbook%3F%23%25",
+      "/api/reporter/execution%3F%23%25",
+      "/api/manual/execution%3F%23%25/step%2F%3F%23%25",
+    ]);
+  });
+});
+
 describe("forbidden request", () => {
   test("shows a generic message and keeps the user on the page", async () => {
     vi.stubGlobal(
@@ -331,6 +353,44 @@ describe("sign-out", () => {
     vi.stubGlobal("navigator", {});
     await expect(freshSignOut()).rejects.toThrow();
     expect(storage.has(userKey)).toBe(true);
+  });
+
+  test("does not report an expired session while intentional sign-out is pending", async () => {
+    let answerDiscovery!: (response: Response) => void;
+    const fetch = vi.fn((url: string) =>
+      url.endsWith("/.well-known/openid-configuration")
+        ? new Promise<Response>((resolve) => (answerDiscovery = resolve))
+        : Promise.resolve(new Response(null, { status: 401 })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.resetModules();
+    const { beginSignOut } = await import("@/auth/oidc");
+    const { getPlaybooks } = await import("@/api/playbooks");
+    const { redirectToLogin } = await import("@/api/utils");
+
+    const signingOut = beginSignOut();
+    await vi.waitFor(() => expect(answerDiscovery).toBeDefined());
+    await expect(getPlaybooks()).rejects.toMatchObject({ status: 401 });
+    redirectToLogin("expired");
+    expect(location.assign).not.toHaveBeenCalled();
+
+    answerDiscovery(Response.json({ issuer: provider.issuer }));
+    await expect(signingOut).resolves.toBe("/login");
+  });
+
+  test("reports expiration again if intentional sign-out fails", async () => {
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("fetch", respond(401));
+    vi.resetModules();
+    const { beginSignOut } = await import("@/auth/oidc");
+    const { getPlaybooks } = await import("@/api/playbooks");
+
+    await expect(beginSignOut()).rejects.toThrow();
+    vi.stubGlobal("navigator", { locks });
+    await expect(getPlaybooks()).rejects.toMatchObject({ status: 401 });
+    expect(location.assign).toHaveBeenCalledWith(
+      expect.stringContaining("reason=expired"),
+    );
   });
 });
 

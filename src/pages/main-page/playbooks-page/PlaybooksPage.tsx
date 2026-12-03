@@ -1,11 +1,9 @@
-import { ThemeSize, ThemeVariant } from "@/components";
 import { IconFilePlus, IconUpload } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { getPlaybooks } from "@/api/playbooks";
-import { getErrorFromApiResponse } from "@/api/utils";
+import { playbookQueries } from "@/api/playbookQueries";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
 import {
@@ -17,8 +15,11 @@ import {
   CenteredCardContent,
   Icon,
   Input,
+  QueryError,
   Spinner,
   Text,
+  ThemeSize,
+  ThemeVariant,
 } from "@/components";
 import { Playbook, Step } from "@/types";
 import { PATHS, sortByString } from "@/utils";
@@ -140,34 +141,28 @@ const PlaybookItem: React.FC<PlaybookItemProps> = ({ playbook, onClick }) => {
 export const PlaybooksPage: React.FC = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["playbooks"],
-    queryFn: getPlaybooks,
-    refetchOnWindowFocus: false,
-  });
+  const query = useQuery(playbookQueries.list());
 
   const sortedPlaybooks = sortByString(
-    [...filterPlaybooks(data || [], search)],
+    filterPlaybooks(query.data ?? [], search),
     (p) => p.name || "",
     true,
     false,
   );
-
-  const parsedError = getErrorFromApiResponse(error);
 
   const handlePlaybookClick = (playbookId: string) => {
     navigate(PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId));
   };
 
   const renderBody = () => {
-    if (isLoading)
+    if (query.isLoading)
       return (
         <CenteredCardContent>
           <Spinner $size={ThemeSize.Medium} />
         </CenteredCardContent>
       );
-    if (isError)
-      return <Text>{parsedError?.message || "Could not load playbooks"}</Text>;
+    if (query.isLoadingError)
+      return <QueryError query={query} fallback="Could not load playbooks" />;
     if (sortedPlaybooks.length === 0)
       return (
         <Text>

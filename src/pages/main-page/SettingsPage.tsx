@@ -38,8 +38,6 @@ export const SettingsPage: React.FC = () => {
     queryKey: ["system-status"],
     queryFn: getSystemStatus,
     refetchInterval: 5000,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: false,
     enabled: canReadStatus,
   });
 

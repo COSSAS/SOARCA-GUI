@@ -22,7 +22,9 @@ export const getPlaybooks = () =>
   );
 
 export const getPlaybookById = (playbookId: string) =>
-  fetchFromApi<Playbook>(`/api/playbook/${playbookId}`).then(dropUnsetDates);
+  fetchFromApi<Playbook>(
+    `/api/playbook/${encodeURIComponent(playbookId)}`,
+  ).then(dropUnsetDates);
 
 export const createPlaybook = (playbook: Partial<Playbook>) =>
   mutationToApi<Playbook>(HttpMutationMethod.POST, `/api/playbook/`, playbook);
@@ -30,9 +32,9 @@ export const createPlaybook = (playbook: Partial<Playbook>) =>
 export const updatePlaybook = (playbookId: string, patch: Partial<Playbook>) =>
   mutationToApi<Playbook>(
     HttpMutationMethod.PUT,
-    `/api/playbook/${playbookId}`,
+    `/api/playbook/${encodeURIComponent(playbookId)}`,
     patch,
   );
 
 export const deletePlaybook = (playbookId: string) =>
-  deleteToApi(`/api/playbook/${playbookId}`);
+  deleteToApi(`/api/playbook/${encodeURIComponent(playbookId)}`);
