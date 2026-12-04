@@ -51,6 +51,7 @@ type FlowCanvasProps = Selection & {
   playbook: Playbook;
   spec: CacaoSpec;
   mappedVariables?: ReadonlySet<string>;
+  onOpenStep: (id: string) => void;
   /** Leave out for a read-only diagram. */
   editor?: CanvasEditor;
 };
@@ -69,6 +70,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   editor,
   selectedIds,
   onSelect,
+  onOpenStep,
 }) => {
   const { screenToFlowPosition } = useReactFlow();
   const theme = useTheme();
@@ -173,11 +175,23 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   const menu = useCanvasMenu(
     playbook,
     spec,
-    editor && { ...editor, selectedIds, onSelect },
+    editor && { ...editor, selectedIds, onSelect, onOpenStep },
   );
 
   return (
-    <CanvasWrapper onContextMenu={(event) => event.preventDefault()}>
+    <CanvasWrapper
+      onContextMenu={(event) => event.preventDefault()}
+      onDoubleClickCapture={(event) => {
+        if (!(event.target instanceof Element)) return;
+        if (event.target.closest(".react-flow__handle")) return;
+        const node = event.target.closest<HTMLElement>(".react-flow__node");
+        const id = node?.dataset.id;
+        if (!id) return;
+        // React Flow zooms on double-click, including on read-only nodes.
+        event.stopPropagation();
+        onOpenStep(id);
+      }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}

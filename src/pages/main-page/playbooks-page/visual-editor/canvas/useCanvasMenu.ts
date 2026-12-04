@@ -33,7 +33,9 @@ const SHORT_ID_LENGTH = 6;
 export const useCanvasMenu = (
   playbook: Playbook,
   spec: CacaoSpec,
-  editor: (CanvasEditor & Selection) | undefined,
+  editor:
+    | (CanvasEditor & Selection & { onOpenStep: (id: string) => void })
+    | undefined,
 ) => {
   const [menu, setMenu] = useState<ContextMenuState>();
   const { fitView, screenToFlowPosition } = useReactFlow();
@@ -178,7 +180,7 @@ export const useCanvasMenu = (
       {
         type: "item",
         label: "Edit",
-        onSelect: () => editor.onSelect([node.id]),
+        onSelect: () => editor.onOpenStep(node.id),
       },
       {
         type: "item",
