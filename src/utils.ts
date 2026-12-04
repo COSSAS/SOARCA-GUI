@@ -16,7 +16,7 @@ export const PATHS = {
     DETAIL: "/playbooks/:playbookId",
     EDIT_JSON: "/playbooks/:playbookId/edit-json",
     NEW: "/playbooks/new",
-    UPLOAD: "/playbooks/upload",
+    IMPORT: "/playbooks/import",
   },
   MONITORING: {
     BASE: "/monitoring",
