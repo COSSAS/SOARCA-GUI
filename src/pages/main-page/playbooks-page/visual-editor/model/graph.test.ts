@@ -14,7 +14,7 @@ import {
   duplicateStep,
   removeSteps,
 } from "./edits";
-import { getPorts, playbookToGraph, toIncomingHandleId } from "./graph";
+import { getPorts, playbookToGraph } from "./graph";
 import { autoLayout, countCrossings, getPositions } from "./layout";
 import { getAllLinks } from "./rules";
 import { cacao20 } from "./specs/cacao-2.0";
@@ -92,20 +92,21 @@ describe("graph round trip", () => {
       "switch-condition--1": { x: 300, y: 0 },
       "parallel--1": { x: -300, y: 0 },
     };
-    const { nodes, edges } = playbookToGraph(branching, cacao20, positions);
+    const { edges } = playbookToGraph(branching, cacao20, positions);
     const into = edges.filter((edge) => edge.target === "action--1");
     expect(
-      Object.fromEntries(into.map((edge) => [edge.source, edge.targetHandle])),
+      Object.fromEntries(
+        into.map((edge) => [edge.source, edge.data.incomingIndex]),
+      ),
     ).toEqual({
-      "parallel--1": toIncomingHandleId(0),
-      "switch-condition--1": toIncomingHandleId(1),
+      "parallel--1": 0,
+      "switch-condition--1": 1,
     });
-    expect(nodes.find((node) => node.id === "action--1")?.data.incoming).toBe(
-      2,
-    );
+    expect(into.map((edge) => edge.data.incomingCount)).toEqual([2, 2]);
     expect(
-      edges.find((edge) => edge.target === "while-condition--1")?.targetHandle,
-    ).toBeUndefined();
+      edges.find((edge) => edge.target === "while-condition--1")?.data
+        .incomingCount,
+    ).toBe(1);
   });
 
   it("keeps the node data of steps an edit did not change", () => {

@@ -18,9 +18,12 @@ export type StepNodeData = {
   definition?: StepTypeDefinition;
   issues: Issue[];
   blocked: ConnectionKind[];
-  /** Number of arrows ending at this step; more than one are spread over its top. */
-  incoming: number;
   readOnly: boolean;
+};
+
+export type GraphEdgeData = Link & {
+  incomingIndex: number;
+  incomingCount: number;
 };
 
 // Shapes that match React Flow's Node and Edge, so this file does not depend on React Flow.
@@ -36,9 +39,8 @@ type GraphEdge = {
   source: string;
   target: string;
   sourceHandle: string;
-  targetHandle?: string;
   className: string;
-  data: Link;
+  data: GraphEdgeData;
 };
 
 /** An outgoing connection point drawn at the bottom of a step. */
@@ -54,9 +56,6 @@ const NEW_CASE_HANDLE = "new-case";
 
 const SEPARATOR = "::";
 
-/** Target handle where the `index`-th incoming arrow of a step ends. */
-export const toIncomingHandleId = (index: number) => `in${SEPARATOR}${index}`;
-
 export const toHandleId = (kind: ConnectionKind, key?: string) =>
   kind === "cases" ? `${kind}${SEPARATOR}${key}` : kind;
 
@@ -70,13 +69,17 @@ export const parseHandleId = (
     : { kind: kind as ConnectionKind };
 };
 
-const toEdge = (link: Link): GraphEdge => ({
+const toEdge = (
+  link: Link,
+  incomingIndex: number,
+  incomingCount: number,
+): GraphEdge => ({
   id: [link.source, link.kind, link.key ?? link.target].join(SEPARATOR),
   source: link.source,
   target: link.target,
   sourceHandle: toHandleId(link.kind, link.key),
   className: `edge-${link.kind}`,
-  data: link,
+  data: { ...link, incomingIndex, incomingCount },
 });
 
 /**
@@ -139,13 +142,11 @@ const getNodeData = (
   step: Step,
   spec: CacaoSpec,
   issues: Issue[],
-  incoming: number,
   readOnly: boolean,
 ): StepNodeData => {
   const cached = nodeDataCache.get(step);
   if (
     cached?.spec === spec &&
-    cached.data.incoming === incoming &&
     cached.data.readOnly === readOnly &&
     sameIssues(cached.data.issues, issues)
   )
@@ -157,7 +158,6 @@ const getNodeData = (
     definition,
     issues,
     blocked: getBlockedConnections(step, spec),
-    incoming,
     readOnly,
   };
   nodeDataCache.set(step, { spec, data });
@@ -187,9 +187,7 @@ export const playbookToGraph = (
 
   const edges = links.map((link): GraphEdge => {
     const siblings = incoming[link.target];
-    if (siblings.length < 2) return toEdge(link);
-    const index = siblings.indexOf(link);
-    return { ...toEdge(link), targetHandle: toIncomingHandleId(index) };
+    return toEdge(link, siblings.indexOf(link), siblings.length);
   });
 
   const nodes = Object.entries(playbook.workflow).map(
@@ -201,7 +199,6 @@ export const playbookToGraph = (
         step,
         spec,
         issues.filter((issue) => issue.ownerId === id),
-        incoming[id]?.length ?? 0,
         readOnly,
       ),
     }),

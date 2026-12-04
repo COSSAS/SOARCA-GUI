@@ -1,21 +1,23 @@
 import { createGlobalStyle } from "styled-components";
 
 export const GlobalStyles = createGlobalStyle`
-  *, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
+  @layer reset {
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-  input, button, textarea, select {
-    font: inherit;
-    color: inherit;
-  }
+    input, button, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
 
-  button {
-    cursor: pointer;
-    border: none;
-    background: none;
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
   }
 
   a {

@@ -1,4 +1,4 @@
-import "@xyflow/react/dist/style.css";
+import "@xyflow/react/style.css";
 
 import { IconMap, IconMapOff } from "@tabler/icons-react";
 import {
@@ -8,12 +8,15 @@ import {
   MarkerType,
   MiniMap,
   ReactFlow,
+  SmoothStepEdge,
   useConnection,
+  useInternalNode,
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChange,
-  type NodeChange,
+  type EdgeChangeset,
+  type EdgeProps,
+  type NodeChangeset,
 } from "@xyflow/react";
 import { useMemo, useState } from "react";
 import { useTheme } from "styled-components";
@@ -24,9 +27,13 @@ import type { Playbook } from "@/types";
 import { setPositions, type Position } from "../model/coordinates";
 import type { CanvasEditor, Selection } from "../model/editor";
 import { connect, disconnect } from "../model/edits";
-import { parseHandleId, playbookToGraph } from "../model/graph";
-import { getPositions, type Size } from "../model/layout";
-import { canConnect, type Link } from "../model/rules";
+import {
+  parseHandleId,
+  playbookToGraph,
+  type GraphEdgeData,
+} from "../model/graph";
+import { getPositions, spreadFraction, type Size } from "../model/layout";
+import { canConnect } from "../model/rules";
 import type { CacaoSpec } from "../model/specs";
 import { getConnectionColor } from "./colors";
 import { FIT_VIEW_OPTIONS, STEP_TYPE_MIME } from "./constants";
@@ -36,8 +43,19 @@ import { nodeTypes } from "./nodeTypes";
 import type { StepFlowNode } from "./StepNode";
 import { useCanvasMenu } from "./useCanvasMenu";
 
+// Draw spread endpoints using one stable target handle, without remeasuring handles.
+const SpreadEdge = (props: EdgeProps<Edge<GraphEdgeData>>) => {
+  const node = useInternalNode(props.target);
+  const width = node?.measured.width ?? node?.width ?? node?.initialWidth;
+  if (width === undefined || !props.data) return null;
+
+  const { incomingIndex, incomingCount } = props.data;
+  const offset = (spreadFraction(incomingIndex, incomingCount) - 0.5) * width;
+  return <SmoothStepEdge {...props} targetX={props.targetX + offset} />;
+};
+const edgeTypes = { spread: SpreadEdge };
 const defaultEdgeOptions = {
-  type: "smoothstep",
+  type: "spread",
   markerEnd: { type: MarkerType.ArrowClosed },
 };
 const DELETE_KEYS = ["Backspace", "Delete"];
@@ -111,7 +129,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
     [graph.nodes, sizes, selectedIds],
   );
   const edges = useMemo(
-    (): Edge<Link>[] =>
+    (): Edge<GraphEdgeData>[] =>
       graph.edges.map((edge) => ({
         ...edge,
         selected: edge.id === selectedEdgeId,
@@ -119,7 +137,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
     [graph.edges, selectedEdgeId],
   );
 
-  const handleNodesChange = (changes: NodeChange<StepFlowNode>[]) => {
+  const handleNodesChange = (changes: NodeChangeset<StepFlowNode>) => {
     const measured: Record<string, Size> = {};
     for (const change of changes)
       if (change.type === "dimensions" && change.dimensions)
@@ -137,12 +155,11 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
       } else if (change.type === "position" && change.position)
         moved[change.id] = change.position;
     }
-    if (changes.some((change) => change.type === "select"))
-      onSelect([...selected]);
+    if (changes.getByType("select").length) onSelect([...selected]);
     if (Object.keys(moved).length) editor.edit((p) => setPositions(p, moved));
   };
 
-  const handleEdgesChange = (changes: EdgeChange<Edge<Link>>[]) => {
+  const handleEdgesChange = (changes: EdgeChangeset<Edge<GraphEdgeData>>) => {
     if (!editor) return;
     for (const change of changes) {
       if (change.type !== "remove") continue;
@@ -195,10 +212,12 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        edgeTypes={edgeTypes}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         defaultMarkerColor={null}
         nodeOrigin={NODE_ORIGIN}
+        forceColorMode={theme.colorScheme}
         connectionLineStyle={connectionLineStyle}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
