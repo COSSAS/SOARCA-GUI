@@ -25,8 +25,10 @@ Firefox 119+, Safari 17.4+). API queries refetch stale data when the window
 regains focus or the connection returns.
 
 Scrollable pages, panels, modals and code blocks share the same thin scrollbars.
-Side-panel tabs stay above the scrolling content. Native editors and text areas
-keep their own scrollbars, with matching theme colors.
+Side-panel tabs stay above the scrolling content. JSON editors also use the shared
+Radix scroll area while retaining textarea editing and vertical resizing.
+On narrow windows, the playbook workspace scrolls horizontally rather than
+clipping its side panels. Each panel keeps its own vertical scrolling.
 
 ## Running the Project
 

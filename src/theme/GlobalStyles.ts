@@ -57,12 +57,6 @@ export const GlobalStyles = createGlobalStyle`
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  /* Native scrollbars that remain, e.g. in text areas and the code editor. */
-  * {
-    scrollbar-color: ${({ theme }) => theme.colors.primary.main} transparent;
-    scrollbar-width: thin;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
