@@ -470,6 +470,7 @@ rows scroll. Select a row to open its details.
 
 - Collapse either side panel with its chevron button. A primary-coloured canvas-facing border marks a collapsed panel.
 - Right-click the canvas, a step, a connection or a connection badge for its actions. Hover a submenu or use the arrow keys to open its choices.
+- Click a step to select it. Double-click it to open the step details panel.
 - Hold Shift and drag to select several steps, then drag the selection to move them together.
 - Ctrl-click (Cmd-click on macOS) adds a step to the selection or removes it. The keyboard button next to the step palette lists all controls.
 - The step and playbook panels share tab names. A step has Overview, Variables, Resources and Advanced. The Resources tab holds an action's agent and targets, and steps without them skip it. A playbook has Overview, Variables, Resources and Advanced. Overview starts with the General section: name, description and, for the playbook, validity. A step's Overview also has an Execution section with delay, timeout and owner. Fields without a form input, such as extensions, are edited as JSON in the Advanced tab, next to external references.

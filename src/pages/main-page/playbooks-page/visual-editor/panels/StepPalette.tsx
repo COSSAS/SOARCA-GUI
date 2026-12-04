@@ -37,6 +37,7 @@ import {
 
 const CONTROLS: [keys: string, action: string][] = [
   ["Click", "Select a step"],
+  ["Double-click", "Open step details"],
   ["Ctrl or Cmd + click", "Add a step to the selection, or remove it"],
   ["Shift + drag", "Select the steps in an area"],
   ["Drag from a port", "Connect to another step"],
