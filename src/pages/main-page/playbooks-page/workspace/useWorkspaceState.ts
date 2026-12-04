@@ -18,7 +18,11 @@ export const useWorkspaceState = (initialSelection: string[]) => {
   const select = (ids: string[]) => {
     if (sameIds(ids, selectedIds)) return;
     setSelectedIds(ids);
-    if (ids.length) setStepCollapsed(false);
+  };
+
+  const openStep = (id: string) => {
+    setSelectedIds([id]);
+    setStepCollapsed(false);
   };
 
   /** Shows the tab with the issue and focuses its first invalid field. */
@@ -48,6 +52,7 @@ export const useWorkspaceState = (initialSelection: string[]) => {
     rootRef,
     selectedIds,
     select,
+    openStep,
     stepTab,
     selectStepTab: setStepTab,
     playbookTab,
