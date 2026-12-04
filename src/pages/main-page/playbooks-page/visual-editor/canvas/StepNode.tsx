@@ -10,17 +10,11 @@ import { memo, useEffect, useRef } from "react";
 
 import { Icon, ThemeSize } from "@/components";
 
-import {
-  getPorts,
-  parseHandleId,
-  toIncomingHandleId,
-  type StepNodeData,
-} from "../model/graph";
+import { getPorts, parseHandleId, type StepNodeData } from "../model/graph";
 import { getNodeWidth, spreadFraction } from "../model/layout";
 import { UNKNOWN_STEP_COLOR, UNKNOWN_STEP_ICON } from "./constants";
 import { StepIcon } from "./StepIcon";
 import {
-  IncomingHandle,
   IssueMarker,
   NodeCard,
   NodeHeader,
@@ -53,9 +47,7 @@ export const StepNode = memo(function StepNode({
   // Skipped on mount: React Flow measures new nodes itself, and an extra update there
   // makes the initial fitView run before all nodes have a size.
   const updateNodeInternals = useUpdateNodeInternals();
-  const handleIds = [...ports.map((port) => port.handleId), data.incoming].join(
-    "\n",
-  );
+  const handleIds = ports.map((port) => port.handleId).join("\n");
   const measuredHandleIds = useRef(handleIds);
   useEffect(() => {
     if (measuredHandleIds.current === handleIds) return;
@@ -77,17 +69,6 @@ export const StepNode = memo(function StepNode({
           $incomingKind={incomingKind}
         />
       )}
-      {data.incoming > 1 &&
-        Array.from({ length: data.incoming }, (_, i) => (
-          <IncomingHandle
-            key={i}
-            id={toIncomingHandleId(i)}
-            type="target"
-            position={Position.Top}
-            isConnectable={false}
-            style={{ left: `${spreadFraction(i, data.incoming) * 100}%` }}
-          />
-        ))}
       <NodeHeader>
         <StepIcon icon={definition?.icon ?? UNKNOWN_STEP_ICON} $color={color} />
         <NodeType>{typeLabel}</NodeType>
