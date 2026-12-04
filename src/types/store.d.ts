@@ -1,5 +1,4 @@
-// Secret, variable and mapping API. SOARCA does not serve these yet; in
-// development the Vite mock in src/mock answers them (VITE_MOCK_STORE_API=true).
+// Planned secret, variable and mapping API. Resources currently shows static samples.
 
 import type { AgentTarget, AuthenticationInformation } from "./cacao";
 import type { ISODateString } from "./common";

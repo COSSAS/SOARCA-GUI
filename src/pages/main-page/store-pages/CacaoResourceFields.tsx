@@ -24,6 +24,7 @@ import {
 import type {
   AgentTarget,
   AuthenticationInformation,
+  CacaoResource,
   MappingSource,
   ReferenceStatus,
 } from "@/types";
@@ -246,15 +247,21 @@ const SourceField = ({
   );
 };
 
-export const TargetFields = (props: FieldsProps) => {
+export const TargetFields = (
+  props: FieldsProps & {
+    authentications?: readonly CacaoResource<"authentication-info">[];
+  },
+) => {
   const { prefix, editable, canWrite, disabled, object, fields, setObject } =
     props;
   const { can } = useAuth();
   const canReadAuth = can(Permissions.AuthenticationInfoRead);
   const auth = useQuery({
     ...storeQueries.cacaoResources("authentication-info"),
-    enabled: canReadAuth,
+    enabled: props.authentications === undefined && canReadAuth,
   });
+  const authentications =
+    props.authentications ?? (canReadAuth ? auth.data : undefined) ?? [];
   const [addressType, setAddressType] = useState(
     () =>
       Object.keys(fields)
@@ -295,7 +302,7 @@ export const TargetFields = (props: FieldsProps) => {
           )}
         </DisplayField>
         <DisplayField label="Authentication">
-          {auth.data?.find(
+          {authentications.find(
             (item) => item.object.id === object.authentication_info,
           )?.object.name || object.authentication_info}
         </DisplayField>
@@ -387,7 +394,7 @@ export const TargetFields = (props: FieldsProps) => {
         <SearchSelect
           inputId={`${prefix}-authentication`}
           $size={ThemeSize.Small}
-          $options={(auth.data ?? []).map((item) => ({
+          $options={authentications.map((item) => ({
             value: item.object.id,
             label: `${item.object.name || item.object.id} (${item.object.type})`,
           }))}

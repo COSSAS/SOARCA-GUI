@@ -79,8 +79,12 @@ const ResourceEditor = ({
   resource,
   readOnly,
   mapping,
+  authentications,
   onClose,
-}: Props & { mapping: CacaoFieldMapping | null }) => {
+}: Props & {
+  mapping: CacaoFieldMapping | null;
+  authentications?: readonly CacaoResource<"authentication-info">[];
+}) => {
   const { can } = useAuth();
   const queryClient = useQueryClient();
   const prefix = useId();
@@ -306,7 +310,7 @@ const ResourceEditor = ({
             <DisplayField label="ID">{currentResource.object.id}</DisplayField>
           )}
           {isTarget ? (
-            <TargetFields {...fieldProps} />
+            <TargetFields {...fieldProps} authentications={authentications} />
           ) : (
             <AuthenticationFields {...fieldProps} />
           )}
@@ -335,6 +339,15 @@ const ResourceEditor = ({
     </Modal>
   );
 };
+
+export const CacaoResourcePreview = ({
+  mapping,
+  ...props
+}: Omit<Props, "readOnly"> & {
+  resource: CacaoResource;
+  mapping: CacaoFieldMapping | null;
+  authentications: readonly CacaoResource<"authentication-info">[];
+}) => <ResourceEditor {...props} mapping={mapping} readOnly />;
 
 export const CacaoResourceModal = (props: Props) => {
   const { kind, resource, onClose } = props;

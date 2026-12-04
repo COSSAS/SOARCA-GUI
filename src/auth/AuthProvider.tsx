@@ -4,7 +4,6 @@ import toast from "react-hot-toast";
 import { redirectToLogin } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
 import { beginSignOut, isSigningOut, resetSigningOut } from "@/auth/oidc";
-import { MOCKED_PERMISSIONS } from "@/auth/permissions";
 import { loadSession } from "@/auth/session";
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -56,10 +55,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         isLoggingOut,
         // Only the initial check blocks; a failed background refetch keeps the cached user.
         isError: session.isLoadingError,
-        can: (permission) =>
-          !!user &&
-          (user.permissions.includes(permission) ||
-            MOCKED_PERMISSIONS.includes(permission)),
+        can: (permission) => !!user && user.permissions.includes(permission),
         logout: () => {
           if (isSigningOut()) return;
           setIsLoggingOut(true);

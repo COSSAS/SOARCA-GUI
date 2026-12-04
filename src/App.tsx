@@ -121,7 +121,9 @@ function App() {
             {RESOURCE_TABS.map(({ path, permission }) => (
               <Route
                 key={path}
-                element={<PermissionGate permission={permission} />}
+                element={
+                  <PermissionGate permission={permission} allowAnonymous />
+                }
               >
                 <Route path={path} element={<StorePage />} />
               </Route>

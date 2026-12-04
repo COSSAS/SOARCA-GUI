@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { sameMappingSources } from "@/api/mappingSources";
 import { storeQueries } from "@/api/storeQueries";
+import { STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import {
   FormGroup,
   IconButton,
@@ -28,6 +29,7 @@ import {
 } from "./EntryTable";
 import { InfoPopover } from "./panelSections";
 import { ResourceSourceModal } from "./ResourceSourceModal";
+import { disabledStoredResourceButtonProps } from "./storedResourceButtonProps";
 import { useWorkspace } from "../../workspace/workspaceContext";
 
 type Row = { name: string; declaration: Variable; source?: MappingSource };
@@ -139,7 +141,11 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
           <>
             <InfoPopover
               label="About external variables"
-              text="SOARCA reads the value from the stored variable or secret in Source. Without a source, the value is asked when the playbook runs."
+              text={
+                STORED_RESOURCES_AVAILABLE
+                  ? "SOARCA reads the value from the stored variable or secret in Source. Without a source, the value is asked when the playbook runs."
+                  : "The value is asked when the playbook runs. Stored resource sources are not available yet."
+              }
             />
             {mapping.loading && (
               <Spinner
@@ -153,10 +159,13 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
         }
         actions={
           editing &&
-          mapping.canEdit && (
+          (!STORED_RESOURCES_AVAILABLE || mapping.canEdit) && (
             <IconButton
               $icon={IconDatabasePlus}
               $label="Add stored variable or secret"
+              {...(STORED_RESOURCES_AVAILABLE
+                ? {}
+                : disabledStoredResourceButtonProps)}
               onClick={() => setSourceFor("")}
             />
           )
@@ -200,17 +209,20 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
               description: `Remove ${row.name}${row.source ? " and its source" : ""}?`,
             }}
           >
-            {editing && mapping.canEdit && (
+            {editing && (!STORED_RESOURCES_AVAILABLE || mapping.canEdit) && (
               <IconButton
                 $icon={IconDatabasePlus}
                 $label={`Choose source for ${row.name}`}
+                {...(STORED_RESOURCES_AVAILABLE
+                  ? {}
+                  : disabledStoredResourceButtonProps)}
                 onClick={() => setSourceFor(row.name)}
               />
             )}
           </RowActions>
         )}
       />
-      {(sourceFor === "" || sourceRow) && (
+      {STORED_RESOURCES_AVAILABLE && (sourceFor === "" || sourceRow) && (
         <ResourceSourceModal
           declaration={
             sourceRow && {

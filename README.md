@@ -123,7 +123,6 @@ flowchart TB
 - `VITE_HTTPS_CERT_FILE` - Path to the TLS certificate used by Vite
 - `VITE_HTTPS_KEY_FILE` - Path to the TLS certificate key used by Vite
 - `VITE_VERIFY_SSL` - Set to `true` to verify the backend certificate when Vite proxies API requests
-- `VITE_MOCK_STORE_API` - Set to `true` for the temporary resource and mapping endpoints (see [Mock store API](#mock-store-api))
 - `DOCKER_HOST_PORT` - The port of the host machine that is mapped to the `VITE_SERVER_PORT` of the Vite dev server running in the container. This is only relevant when running the Development Container.
 - `HOST_PORT` - is the same of the `VITE_SERVER_PORT` if run locally or `DOCKER_HOST_PORT` if running the Development Container.
 
@@ -175,45 +174,24 @@ flowchart TB
    ```
    The app will be available at `http://localhost:HOST_PORT` with hot-reload enabled.
 
-#### Mock store API
+#### Resources preview
 
-The Resources page has tabs for stored variables, read-only secrets,
-authentication and targets. The current SOARCA backend does not yet serve
-these APIs. Set `VITE_MOCK_STORE_API=true` to let the development server answer
-these routes with in-memory seed data:
+Resources shows read-only sample variables, secret metadata, authentication and
+targets in both development and production builds. A notice identifies the data
+as examples, not records from SOARCA. Search, filters, version history and detail
+views work without resource API requests. The samples contain no real secrets.
+All Resources sample data lives in
+`src/pages/main-page/store-pages/sampleResources.ts`.
 
-- `/api/secret/...`: read-only metadata and version history. Secret values are never returned.
-- `/api/variable/...`: create, edit, delete and restore global variable versions.
-- `/api/cacao/authentication-info/...` and `/api/cacao/target/...`: manage versioned CACAO objects and their field mappings.
-- `/api/playbook/{id}/mapping` and `/api/playbook/{id}/resolve`: map external playbook variables to stored secrets and variables, and check whether a run can resolve them. The mock reads the playbook from SOARCA to know its external variables.
+The page is available when sign-in is disabled, or to signed-in users with
+`playbook:read`. This does not grant any resource API permissions.
 
-All other `/api` requests still go to SOARCA. The flag also grants the
-`secret:read`, `variable:read`, `variable:write`, `mapping:read`,
-`mapping:write`, `authentication-info:read`, `authentication-info:write`,
-`authentication-info:use`, `target:read`, `target:write` and `target:use`
-permissions to signed-in users because SOARCA does not issue them yet. The
-flag defaults to off, and the mock is not served by preview or production
-builds. Data resets on server restart.
-
-Deleting a variable, target or authentication that is still in use shows
-instructions to remove its mappings or references first. For these deletion
-conflicts (HTTP 409), the dialog also shows the API's explanation, including
-blocking references when provided. Other API errors keep their generic messages.
-
-In the visual editor's Variables tab, the database-plus button adds an external
-variable backed by a stored variable or secret. The plus button adds an
-external declaration without a stored source. A row's database-plus button
-changes its source. Mappings follow the latest resource version unless a
-version is pinned. The playbook is saved first; if saving its mapping fails,
-the editor keeps the draft for a retry.
-
-The playbook Resources tab can add stored authentication and
-targets, or create playbook-only objects. Adding a stored target also adds its
-stored authentication when needed. The GUI copies the CACAO objects into the
-playbook, but not their mappings or secret values.
-Failed stored-resource checks show an error and a retry action. Adding a target
-uses an existing playbook authentication copy only when the store returns 404,
-not when access is denied or the request fails.
+Stored-resource selection and mappings in playbooks are disabled until SOARCA
+supports their APIs. Disabled stored-resource buttons explain this limitation.
+Manual external variables and playbook-local authentication
+and targets continue to work. Sample data cannot be attached to a playbook or
+sent to an execution. The former development mock API and its environment flag
+have been removed.
 
 ### Enable sign-in
 
