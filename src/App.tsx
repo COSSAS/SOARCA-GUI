@@ -82,7 +82,7 @@ function App() {
                 }
               >
                 <Route
-                  path={PATHS.PLAYBOOKS.UPLOAD}
+                  path={PATHS.PLAYBOOKS.IMPORT}
                   element={<PlaybookCreatePage />}
                 />
                 <Route
