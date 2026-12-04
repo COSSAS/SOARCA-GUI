@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { AuthContext } from "@/auth/AuthContext";
+import { Permissions } from "@/auth/permissions";
 import { ThemeModeProvider } from "@/theme";
 import { ThemedApp } from "@/theme/ThemedApp";
 import { MainPage } from "./MainPage";
@@ -53,6 +54,7 @@ it("keeps the account menu and settings theme controls in sync", () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+
   render(
     <QueryClientProvider client={client}>
       <ThemeModeProvider>
@@ -122,3 +124,42 @@ it("keeps the account menu and settings theme controls in sync", () => {
   fireEvent.click(logoutButton);
   expect(logout).toHaveBeenCalledOnce();
 });
+
+it.each([
+  { anonymous: true, playbookReader: false, visible: true },
+  { anonymous: false, playbookReader: true, visible: true },
+  { anonymous: false, playbookReader: false, visible: false },
+])(
+  "shows the sample Resources navigation for $anonymous anonymous / $playbookReader playbook reader",
+  ({ anonymous, playbookReader, visible }) => {
+    render(
+      <ThemeModeProvider>
+        <ThemedApp>
+          <AuthContext
+            value={{
+              user: {
+                subject: "demo-user",
+                provider: anonymous ? "anonymous" : "test",
+                permissions: [],
+                anonymous,
+              },
+              noAccess: false,
+              isLoading: false,
+              isLoggingOut: false,
+              isError: false,
+              can: (permission) =>
+                playbookReader && permission === Permissions.PlaybookRead,
+              logout: vi.fn(),
+              retry: vi.fn(),
+            }}
+          >
+            <MemoryRouter>
+              <MainPage />
+            </MemoryRouter>
+          </AuthContext>
+        </ThemedApp>
+      </ThemeModeProvider>,
+    );
+    expect(screen.queryByText("Resources") !== null).toBe(visible);
+  },
+);

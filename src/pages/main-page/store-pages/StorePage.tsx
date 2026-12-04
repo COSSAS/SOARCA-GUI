@@ -1,24 +1,25 @@
 import { NavLink, useLocation } from "react-router";
 
-import { useAuth } from "@/auth/AuthContext";
-import { TablePage } from "@/components";
+import { Notice, TablePage } from "@/components";
 import { PATHS } from "@/utils";
 
-import { TableTabs } from "./StorePages.styles";
+import { ResourceNotice, TableTabs } from "./StorePages.styles";
 import { CacaoResourcesPage } from "./CacaoResourcesPage";
 import { SecretsPage } from "./SecretsPage";
 import { RESOURCE_TABS, resourceTabAt } from "./utils";
 import { VariablesPage } from "./VariablesPage";
 
 export function StorePage() {
-  const { can } = useAuth();
   const { pathname } = useLocation();
   const active = resourceTabAt(pathname)?.path;
 
   return (
     <TablePage>
+      <ResourceNotice>
+        <Notice message="Preview only. These are read-only sample resources, not data from SOARCA. They cannot be used in playbooks. No real secret values are included." />
+      </ResourceNotice>
       <TableTabs>
-        {RESOURCE_TABS.filter((tab) => can(tab.permission)).map((tab) => (
+        {RESOURCE_TABS.map((tab) => (
           <NavLink key={tab.path} to={tab.path}>
             {tab.label}
           </NavLink>

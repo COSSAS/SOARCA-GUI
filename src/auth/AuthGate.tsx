@@ -87,9 +87,15 @@ export function AuthGate() {
   return <Outlet />;
 }
 
-export function PermissionGate({ permission }: { permission: Permission }) {
-  const { can } = useAuth();
-  if (can(permission)) return <Outlet />;
+export function PermissionGate({
+  permission,
+  allowAnonymous = false,
+}: {
+  permission: Permission;
+  allowAnonymous?: boolean;
+}) {
+  const { can, user } = useAuth();
+  if (can(permission) || (allowAnonymous && user?.anonymous)) return <Outlet />;
   return (
     <CenteredCardContent>
       <NotificationCard $variant={ThemeVariant.Error}>

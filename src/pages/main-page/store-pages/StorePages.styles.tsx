@@ -1,5 +1,9 @@
 import styled from "styled-components";
 
+export const ResourceNotice = styled.div`
+  margin: ${({ theme }) => `${theme.spacing.md} ${theme.spacing.lg} 0`};
+`;
+
 export const TableTabs = styled.nav`
   display: flex;
   flex-shrink: 0;

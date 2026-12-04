@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { storeQueries } from "@/api/storeQueries";
 import { ApiError } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
-import { Permissions } from "@/auth/permissions";
+import { Permissions, STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import { Link, Notice, QueryError, ThemeVariant } from "@/components";
 import type { CacaoResourceKind } from "@/types";
 import { PATHS } from "@/utils";
@@ -17,16 +17,19 @@ export const StoredObjectInfo = ({
   id: string;
 }) => {
   const { can } = useAuth();
-  const canRead = can(
-    kind === "target"
-      ? Permissions.TargetRead
-      : Permissions.AuthenticationInfoRead,
-  );
+  const canRead =
+    STORED_RESOURCES_AVAILABLE &&
+    can(
+      kind === "target"
+        ? Permissions.TargetRead
+        : Permissions.AuthenticationInfoRead,
+    );
   const query = useQuery({
     ...storeQueries.cacaoResource(kind, id),
     enabled: canRead,
     retry: false,
   });
+  if (!STORED_RESOURCES_AVAILABLE) return null;
   if (!canRead)
     return (
       <Notice message="You do not have permission to check whether this is a stored resource." />

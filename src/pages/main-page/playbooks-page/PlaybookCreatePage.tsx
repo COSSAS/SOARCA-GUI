@@ -86,7 +86,7 @@ export const PlaybookCreatePage: React.FC = () => {
 
       <CardContainer>
         <CardHeader>
-          <CardTitle>Upload playbook</CardTitle>
+          <CardTitle>Import playbook</CardTitle>
         </CardHeader>
         <CardBody>
           <MethodSelector>
@@ -181,7 +181,7 @@ export const PlaybookCreatePage: React.FC = () => {
               onClick={handleSubmit}
               disabled={!canSubmit}
             >
-              Upload
+              Import
             </Button>
           </ActionButtons>
         </CardBody>

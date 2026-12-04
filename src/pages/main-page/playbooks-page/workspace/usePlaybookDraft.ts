@@ -5,7 +5,7 @@ import { mappingSources, sameMappingSources } from "@/api/mappingSources";
 import { storeQueries } from "@/api/storeQueries";
 import { getErrorFromApiResponse } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
-import { Permissions } from "@/auth/permissions";
+import { Permissions, STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import type { Playbook } from "@/types";
 
 import { setPositions } from "../visual-editor/model/coordinates";
@@ -47,33 +47,37 @@ export const usePlaybookDraft = (
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, JsonDraft>>({});
 
   const playbookId = isNew ? undefined : base.id;
-  const canRead = can(Permissions.MappingRead);
-  const canWrite = can(Permissions.MappingWrite);
+  const canRead = STORED_RESOURCES_AVAILABLE && can(Permissions.MappingRead);
+  const canWrite = STORED_RESOURCES_AVAILABLE && can(Permissions.MappingWrite);
   const mappingQuery = useQuery({
     ...storeQueries.mapping(playbookId ?? ""),
     enabled: !!playbookId && canRead,
   });
-  const mappingError = mappingQuery.isError
-    ? getErrorFromApiResponse(mappingQuery.error).message ||
-      "Could not load stored resource mappings."
+  const mappingData = STORED_RESOURCES_AVAILABLE
+    ? mappingQuery.data
     : undefined;
-  const mappingLoaded = !playbookId || mappingQuery.data !== undefined;
+  const mappingError =
+    canRead && mappingQuery.isError
+      ? getErrorFromApiResponse(mappingQuery.error).message ||
+        "Could not load stored resource mappings."
+      : undefined;
+  const mappingLoaded = !playbookId || mappingData !== undefined;
   const savedMapping = useMemo(
-    () => mappingSources(mappingQuery.data?.variables),
-    [mappingQuery.data?.variables],
+    () => mappingSources(mappingData?.variables),
+    [mappingData?.variables],
   );
   const mapping = {
     saved: savedMapping,
-    version: mappingQuery.data?.version ?? 0,
+    version: mappingData?.version ?? 0,
     canRead,
     canEdit: canRead && canWrite && mappingLoaded && !mappingError,
     loading:
-      !!playbookId &&
-      canRead &&
-      mappingQuery.data === undefined &&
-      !mappingError,
+      !!playbookId && canRead && mappingData === undefined && !mappingError,
     error: mappingError,
-    known: !playbookId || (canRead && mappingLoaded && !mappingError),
+    known:
+      !STORED_RESOURCES_AVAILABLE ||
+      !playbookId ||
+      (canRead && mappingLoaded && !mappingError),
     retry: () => void mappingQuery.refetch(),
   };
 

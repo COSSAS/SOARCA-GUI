@@ -19,6 +19,7 @@ import {
 } from "vitest";
 
 import { resolvePlaybook } from "@/api/store";
+import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
 import { ApiError } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
@@ -29,6 +30,13 @@ import { RunPlaybookModal } from "./RunPlaybookModal";
 
 vi.mock("@/api/store", () => ({ resolvePlaybook: vi.fn() }));
 vi.mock("@/api/trigger", () => ({ triggerPlaybookById: vi.fn() }));
+const features = vi.hoisted(() => ({ storedResources: true }));
+vi.mock("@/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/auth/permissions")>()),
+  get STORED_RESOURCES_AVAILABLE() {
+    return features.storedResources;
+  },
+}));
 
 const playbook = {
   id: "playbook--1",
@@ -48,10 +56,19 @@ const resolved = (patch: Partial<PlaybookResolve>): PlaybookResolve => ({
   ...patch,
 });
 
-function renderModal(canReadMapping = true, currentPlaybook = playbook) {
+function renderModal(
+  canReadMapping = true,
+  currentPlaybook = playbook,
+  cachedResolve?: PlaybookResolve,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  if (cachedResolve)
+    client.setQueryData(
+      storeQueries.resolve(currentPlaybook.id).queryKey,
+      cachedResolve,
+    );
   return render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={theme}>
@@ -105,6 +122,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  features.storedResources = true;
 });
 
 afterAll(() => {
@@ -114,6 +132,27 @@ afterAll(() => {
 });
 
 describe("RunPlaybookModal", () => {
+  it.each([true, false])(
+    "preserves manual external variables with resource integration disabled and mapping permission %s",
+    async (canReadMapping) => {
+      features.storedResources = false;
+      vi.mocked(triggerPlaybookById).mockResolvedValue({} as Execution);
+      renderModal(canReadMapping, playbook, resolved({ ready: false }));
+      const inputs = screen.getAllByRole("textbox");
+      fireEvent.change(inputs[0], { target: { value: "manual-token" } });
+      fireEvent.change(inputs[1], { target: { value: "example.org" } });
+      expect(runButton("Run with variables").disabled).toBe(false);
+      fireEvent.click(runButton("Run with variables"));
+      await waitFor(() =>
+        expect(triggerPlaybookById).toHaveBeenCalledWith(playbook.id, {
+          __token__: { type: "string", value: "manual-token" },
+          __host__: { type: "string", value: "example.org" },
+        }),
+      );
+      expect(resolvePlaybook).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not show variable inputs or allow a run while checking", () => {
     vi.mocked(resolvePlaybook).mockReturnValue(new Promise(() => {}));
     renderModal();

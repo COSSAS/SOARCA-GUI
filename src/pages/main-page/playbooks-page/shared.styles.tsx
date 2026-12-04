@@ -20,37 +20,6 @@ export const EditorContainer = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.lg};
 `;
 
-export const EditorTextarea = styled.textarea<{ $hasError: boolean }>`
-  resize: vertical;
-
-  width: 100%;
-  min-height: 500px;
-  padding: ${({ theme }) => theme.spacing.md};
-  border: 2px solid
-    ${({ theme, $hasError }) =>
-      $hasError ? theme.colors.error.border : theme.colors.border.medium};
-  border-radius: ${({ theme }) => theme.radius.md};
-
-  font: ${({ theme }) => theme.typography.code.font};
-  color: ${({ theme }) => theme.colors.text.primary};
-
-  background-color: ${({ theme }) => theme.colors.background.secondary};
-
-  transition: all ${({ theme }) => theme.transitions.base};
-
-  &:focus {
-    border-color: ${({ theme, $hasError }) =>
-      $hasError ? theme.colors.error.border : theme.colors.info.border};
-    background-color: ${({ theme }) => theme.colors.background.primary};
-    outline: none;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: ${({ theme }) => theme.interactions.disabledOpacity};
-  }
-`;
-
 export const ErrorMessage = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.md};
   padding: ${({ theme }) => theme.spacing.sm};

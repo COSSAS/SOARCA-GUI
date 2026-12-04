@@ -21,6 +21,7 @@ import {
   PageTitle,
   TitleRow,
   PaletteOverlay,
+  WorkspaceScroll,
 } from "./Workspace.styles";
 import { validatePlaybookJson } from "../utils";
 import { FlowCanvas } from "../visual-editor/canvas/FlowCanvas";
@@ -195,7 +196,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
               </Badge>
             )}
           </TitleRow>
-          <Spacer $direction="horizontal" $gap="sm">
+          <Spacer $direction="horizontal" $gap="sm" $wrap>
             {editing ? (
               <>
                 <Button
@@ -227,36 +228,42 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
         {editing && saveError && (
           <Notice variant={ThemeVariant.Error} message={saveError} />
         )}
-        <WorkspacePanels
-          playbook={playbook}
-          spec={spec}
-          state={state}
-          selected={selected}
-          onRemoveStep={
-            editing
-              ? (stepId) => setConfirm({ type: "deleteSteps", ids: [stepId] })
-              : undefined
-          }
+        <WorkspaceScroll
+          horizontalOnly
+          fillHeight
+          aria-label="Playbook workspace"
         >
-          {editing && (
-            <PaletteOverlay>
-              <StepPalette
-                playbook={playbook}
-                spec={spec}
-                onAddStep={diagramEditor.onAddStep}
-                onAutoLayout={diagramEditor.onAutoLayout}
-              />
-            </PaletteOverlay>
-          )}
-          <FlowCanvas
+          <WorkspacePanels
             playbook={playbook}
             spec={spec}
-            mappedVariables={mappedVariables}
-            editor={editing ? diagramEditor : undefined}
-            selectedIds={selected}
-            onSelect={state.select}
-          />
-        </WorkspacePanels>
+            state={state}
+            selected={selected}
+            onRemoveStep={
+              editing
+                ? (stepId) => setConfirm({ type: "deleteSteps", ids: [stepId] })
+                : undefined
+            }
+          >
+            {editing && (
+              <PaletteOverlay>
+                <StepPalette
+                  playbook={playbook}
+                  spec={spec}
+                  onAddStep={diagramEditor.onAddStep}
+                  onAutoLayout={diagramEditor.onAutoLayout}
+                />
+              </PaletteOverlay>
+            )}
+            <FlowCanvas
+              playbook={playbook}
+              spec={spec}
+              mappedVariables={mappedVariables}
+              editor={editing ? diagramEditor : undefined}
+              selectedIds={selected}
+              onSelect={state.select}
+            />
+          </WorkspacePanels>
+        </WorkspaceScroll>
         {confirm && (
           <ConfirmDialog
             $isOpen
