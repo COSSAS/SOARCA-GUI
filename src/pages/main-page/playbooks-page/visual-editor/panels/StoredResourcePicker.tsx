@@ -7,7 +7,7 @@ import { getCacaoResource } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
 import { ApiError, getErrorFromApiResponse } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
-import { Permissions } from "@/auth/permissions";
+import { Permissions, STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import {
   Button,
   FormGroup,
@@ -28,6 +28,7 @@ import {
   type StoredSelection,
 } from "../model/storedResources";
 import { usePanelForm } from "./panelForm";
+import { disabledStoredResourceButtonProps } from "./storedResourceButtonProps";
 import { useWorkspace } from "../../workspace/workspaceContext";
 
 const Picker = ({
@@ -152,16 +153,21 @@ export const StoredResourceButton = ({ kind }: { kind: CacaoResourceKind }) => {
     kind === "target"
       ? Permissions.TargetRead
       : Permissions.AuthenticationInfoRead;
-  if (!can(permission)) return null;
+  if (STORED_RESOURCES_AVAILABLE && !can(permission)) return null;
   const noun = kind === "target" ? "target" : "authentication";
   return (
     <>
       <IconButton
         $icon={IconDatabasePlus}
         $label={`Add stored ${noun}`}
+        {...(STORED_RESOURCES_AVAILABLE
+          ? {}
+          : disabledStoredResourceButtonProps)}
         onClick={() => setOpen(true)}
       />
-      {open && <Picker kind={kind} onClose={() => setOpen(false)} />}
+      {STORED_RESOURCES_AVAILABLE && open && (
+        <Picker kind={kind} onClose={() => setOpen(false)} />
+      )}
     </>
   );
 };

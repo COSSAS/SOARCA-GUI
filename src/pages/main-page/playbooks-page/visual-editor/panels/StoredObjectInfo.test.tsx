@@ -21,6 +21,13 @@ import type { CacaoResource } from "@/types";
 import { StoredObjectInfo } from "./StoredObjectInfo";
 
 vi.mock("@/api/store", () => ({ getCacaoResource: vi.fn() }));
+const features = vi.hoisted(() => ({ storedResources: true }));
+vi.mock("@/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/auth/permissions")>()),
+  get STORED_RESOURCES_AVAILABLE() {
+    return features.storedResources;
+  },
+}));
 
 const resource: CacaoResource<"target"> = {
   version: 1,
@@ -60,6 +67,15 @@ const renderInfo = (permissions: Permission[] = [Permissions.TargetRead]) =>
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  features.storedResources = true;
+});
+
+it("does not check or advertise stored resources while integration is disabled", () => {
+  features.storedResources = false;
+  renderInfo(Object.values(Permissions));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(getCacaoResource).not.toHaveBeenCalled();
 });
 
 it("says the stored-resource check is unavailable without read permission", () => {

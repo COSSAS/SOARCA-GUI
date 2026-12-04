@@ -3,20 +3,28 @@ import { matchPath } from "react-router";
 import { Permissions } from "@/auth/permissions";
 import { parseDate, PATHS } from "@/utils";
 
-/** The tabs of the Resources page. Each has its own URL and permission. */
+/** Read-only sample tabs share the playbook reader audience. */
 export const RESOURCE_TABS = [
   {
     path: PATHS.VARIABLES,
     label: "Variables",
-    permission: Permissions.VariableRead,
+    permission: Permissions.PlaybookRead,
   },
-  { path: PATHS.SECRETS, label: "Secrets", permission: Permissions.SecretRead },
+  {
+    path: PATHS.SECRETS,
+    label: "Secrets",
+    permission: Permissions.PlaybookRead,
+  },
   {
     path: PATHS.AUTHENTICATION_INFO,
     label: "Authentication",
-    permission: Permissions.AuthenticationInfoRead,
+    permission: Permissions.PlaybookRead,
   },
-  { path: PATHS.TARGETS, label: "Targets", permission: Permissions.TargetRead },
+  {
+    path: PATHS.TARGETS,
+    label: "Targets",
+    permission: Permissions.PlaybookRead,
+  },
 ] as const;
 
 export const resourceTabAt = (pathname: string) =>

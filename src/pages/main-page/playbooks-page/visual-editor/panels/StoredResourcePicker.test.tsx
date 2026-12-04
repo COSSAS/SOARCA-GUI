@@ -21,7 +21,11 @@ import {
 import * as store from "@/api/store";
 import { ApiError } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
-import { Permissions, type Permission } from "@/auth/permissions";
+import {
+  Permissions,
+  STORED_RESOURCES_UNAVAILABLE_MESSAGE,
+  type Permission,
+} from "@/auth/permissions";
 import { theme } from "@/theme";
 import type { CacaoResource } from "@/types";
 
@@ -36,6 +40,13 @@ import {
 vi.mock("@/api/store", () => ({
   getCacaoResources: vi.fn(),
   getCacaoResource: vi.fn(),
+}));
+const features = vi.hoisted(() => ({ storedResources: true }));
+vi.mock("@/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/auth/permissions")>()),
+  get STORED_RESOURCES_AVAILABLE() {
+    return features.storedResources;
+  },
 }));
 
 const auth: CacaoResource<"authentication-info"> = {
@@ -157,9 +168,27 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  features.storedResources = true;
 });
 
 describe("StoredResourcePicker", () => {
+  it.each([{ permissions: [] }, { permissions: Object.values(Permissions) }])(
+    "disables stored resources with an explanation in preview mode ($permissions)",
+    ({ permissions }) => {
+      features.storedResources = false;
+      renderPicker(permissions);
+      const button = screen.getByRole<HTMLButtonElement>("button", {
+        name: "Add stored target",
+      });
+      expect(button.disabled).toBe(true);
+      expect(button.title).toBe(STORED_RESOURCES_UNAVAILABLE_MESSAGE);
+      fireEvent.click(button);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(store.getCacaoResources).not.toHaveBeenCalled();
+      expect(store.getCacaoResource).not.toHaveBeenCalled();
+    },
+  );
+
   it("adds a target and its stored authentication together", async () => {
     const change = renderPicker([Permissions.TargetRead]);
     await selectTarget();

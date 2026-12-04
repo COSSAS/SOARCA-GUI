@@ -6,7 +6,7 @@ import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
 import { ApiError } from "@/api/utils";
 import { useAuth } from "@/auth/AuthContext";
-import { Permissions } from "@/auth/permissions";
+import { Permissions, STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import { getExternalVariables, sourceLabel } from "@/cacaoResources";
 import {
   Button,
@@ -76,27 +76,28 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
   const { can } = useAuth();
   // Without mapping:read the GUI cannot tell which external variables have a
   // stored source, and SOARCA rejects a run that sends a mapped one.
-  const canReadMapping = can(Permissions.MappingRead);
+  const canReadMapping =
+    STORED_RESOURCES_AVAILABLE && can(Permissions.MappingRead);
   const resolve = useQuery({
     ...storeQueries.resolve(playbook.id),
     enabled: isOpen && canReadMapping,
   });
   const checking = canReadMapping && resolve.isLoading;
   const resolveFailed = canReadMapping && resolve.isLoadingError;
-  const mapped = new Map(
-    (resolve.data?.variables ?? []).map((v) => [v.ref, v]),
-  );
+  const resolution = STORED_RESOURCES_AVAILABLE ? resolve.data : undefined;
+  const mapped = new Map((resolution?.variables ?? []).map((v) => [v.ref, v]));
   const externalVars = getExternalVariables(playbook);
-  const statusKnown = !!resolve.data || externalVars.length === 0;
+  const statusKnown =
+    !STORED_RESOURCES_AVAILABLE || !!resolution || externalVars.length === 0;
   const askedVars = externalVars.filter(([key]) => !mapped.has(key));
   // The trigger body may fill the external variables the mapping does not.
   const problems =
-    resolve.data && !resolve.data.ready
-      ? resolveProblems(resolve.data, new Set(askedVars.map(([key]) => key)))
+    resolution && !resolution.ready
+      ? resolveProblems(resolution, new Set(askedVars.map(([key]) => key)))
       : [];
   const unreadyWithoutDetails =
-    !!resolve.data &&
-    !resolve.data.ready &&
+    !!resolution &&
+    !resolution.ready &&
     problems.length === 0 &&
     askedVars.length === 0;
 
