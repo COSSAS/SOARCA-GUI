@@ -1,20 +1,28 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import styled from "styled-components";
+
+import { ScrollArea } from "./ScrollArea";
 
 const EditorContainer = styled.div`
   width: 100%;
   margin-bottom: ${({ theme }) => theme.spacing.lg};
 `;
 
-const EditorTextarea = styled.textarea<{
+const EditorFrame = styled.div<{
   $hasError?: boolean;
   $minHeight?: string;
+  $readOnly?: boolean;
+  $disabled?: boolean;
 }>`
   resize: vertical;
 
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
   width: 100%;
+  height: ${({ $minHeight = "400px" }) => $minHeight};
   min-height: ${({ $minHeight = "400px" }) => $minHeight};
-  padding: ${({ theme }) => theme.spacing.md};
   border: 2px solid
     ${({ theme, $hasError }) =>
       $hasError ? theme.colors.error.border : theme.colors.border.medium};
@@ -25,22 +33,55 @@ const EditorTextarea = styled.textarea<{
 
   background-color: ${({ theme }) => theme.colors.background.secondary};
 
-  &:focus {
+  &:focus-within {
     border-color: ${({ theme, $hasError }) =>
       $hasError ? theme.colors.error.border : theme.colors.info.border};
-    background-color: ${({ theme }) => theme.colors.background.primary};
-    outline: none;
+    background-color: ${({ theme, $readOnly }) =>
+      $readOnly
+        ? theme.colors.background.secondary
+        : theme.colors.background.primary};
   }
 
-  &:read-only:focus {
-    background-color: ${({ theme }) => theme.colors.background.secondary};
-  }
+  ${({ theme, $disabled }) =>
+    $disabled &&
+    `
+      cursor: not-allowed;
+      opacity: ${theme.interactions.disabledOpacity};
+    `}
+`;
+
+const EditorScrollArea = styled(ScrollArea)`
+  flex: 1;
+`;
+
+const EditorTextarea = styled.textarea`
+  resize: none;
+
+  overflow: hidden;
+  flex: 1 0 auto;
+
+  width: 100%;
+  min-height: 0;
+  padding: ${({ theme }) => theme.spacing.md};
+  border: none;
+
+  font: inherit;
+
+  background: transparent;
+  outline: none;
 
   &:disabled {
     cursor: not-allowed;
-    opacity: ${({ theme }) => theme.interactions.disabledOpacity};
   }
 `;
+
+const fitText = (textarea: HTMLTextAreaElement) => {
+  // Measure the text without the flex fill, so shortening it removes overflow.
+  textarea.style.flex = "none";
+  textarea.style.height = "0px";
+  textarea.style.height = `${textarea.scrollHeight}px`;
+  textarea.style.removeProperty("flex");
+};
 
 export interface CodeEditorProps extends React.HTMLAttributes<HTMLDivElement> {
   $value: string;
@@ -85,19 +126,42 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   $inputId,
   ...rest
 }) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const textarea = ref.current;
+    if (!textarea) return;
+    fitText(textarea);
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.clientWidth === width) return;
+      width = textarea.clientWidth;
+      fitText(textarea);
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [$value, placeholder]);
+
   return (
     <EditorContainer {...rest}>
-      <EditorTextarea
-        id={$inputId}
-        value={$value}
-        onChange={(e) => $onChange?.(e.target.value)}
-        placeholder={placeholder}
-        disabled={disabled}
-        readOnly={readOnly}
-        aria-required={$required || undefined}
+      <EditorFrame
         $hasError={$hasError}
         $minHeight={$minHeight}
-      />
+        $readOnly={readOnly}
+        $disabled={disabled}
+      >
+        <EditorScrollArea verticalOnly fillHeight>
+          <EditorTextarea
+            ref={ref}
+            id={$inputId}
+            value={$value}
+            onChange={(e) => $onChange?.(e.target.value)}
+            placeholder={placeholder}
+            disabled={disabled}
+            readOnly={readOnly}
+            aria-required={$required || undefined}
+          />
+        </EditorScrollArea>
+      </EditorFrame>
     </EditorContainer>
   );
 };
