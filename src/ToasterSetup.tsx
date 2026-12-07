@@ -1,12 +1,14 @@
-import { theme } from "@/theme";
 import { IconCheck, IconCircleX } from "@tabler/icons-react";
 import { Toaster } from "react-hot-toast";
+import { useTheme } from "styled-components";
 import { Icon } from "./components/Icon";
 
 /**
  * ToasterSetup component to configure and display toast notifications.
  */
 export const ToasterSetup: React.FC = () => {
+  const theme = useTheme();
+
   return (
     <Toaster
       position="top-right"
@@ -14,6 +16,8 @@ export const ToasterSetup: React.FC = () => {
         duration: theme.toasterDuration.info,
         style: {
           font: theme.typography.bodyMedium.font,
+          background: theme.colors.background.primary,
+          color: theme.colors.text.primary,
           border: `1px solid ${theme.colors.border.light}`,
           borderRadius: theme.radius.md,
           boxShadow: theme.shadows.md,

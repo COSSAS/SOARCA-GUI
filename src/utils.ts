@@ -141,8 +141,9 @@ export function computeDurationMs(
 
   const start = parseDate(started);
   const finish = ended ? parseDate(ended) : new Date();
+  if (!start || !finish) return undefined;
 
-  return Math.max(0, finish!.getTime() - start!.getTime());
+  return Math.max(0, finish.getTime() - start.getTime());
 }
 
 /**

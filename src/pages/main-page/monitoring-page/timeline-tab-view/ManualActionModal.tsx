@@ -140,7 +140,10 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
     >
       <Modal.Header>
         <Modal.Title>Manual action required</Modal.Title>
-        <Modal.CloseButton onClick={onClose} />
+        <Modal.CloseButton
+          onClick={() => (!mutation.isPending ? onClose() : null)}
+          disabled={mutation.isPending}
+        />
       </Modal.Header>
       <Modal.Body>
         <ModalContent

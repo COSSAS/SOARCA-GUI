@@ -25,6 +25,7 @@ const fonts = {
 };
 
 export const theme = {
+  colorScheme: "light" as "light" | "dark",
   fonts,
   colors: {
     shade: "#000000",
@@ -130,14 +131,6 @@ export const theme = {
       medium: "#d1d5db",
       dark: "#9ca3af",
     },
-    table: {
-      headerBg: "#3b82f6",
-      headerText: "#ffffff",
-      rowEvenBg: "#ffffff",
-      rowOddBg: "#f8f8ff",
-      rowText: "#1f2937",
-      border: "#e5e7eb",
-    },
     modal: {
       headerBg: "#3b82f6",
       headerText: "#ffffff",
@@ -152,17 +145,6 @@ export const theme = {
       rowHoverBg: "#dceaff",
       detailBg: "#eff6ff",
       border: "#d9e8fb",
-    },
-    palette: {
-      primary: "#3b82f6",
-      primaryDark: "#1f5fad",
-      secondary: "#27b3c7",
-      tertiary: "#8bd5ff",
-      background: "#0f2c59",
-      surface: "#e5f4ff",
-      textPrimary: "#0f172a",
-      textSecondary: "#1f3b57",
-      accent: "#6a5ac7",
     },
   },
   spacing: {
@@ -259,6 +241,7 @@ export const theme = {
 
 export const darkTheme: Theme = {
   ...theme,
+  colorScheme: "dark",
   colors: {
     shade: theme.colors.shade,
     primary: {
@@ -362,14 +345,6 @@ export const darkTheme: Theme = {
       medium: "#4b5563",
       dark: "#6b7280",
     },
-    table: {
-      headerBg: "#171f2e",
-      headerText: "#d1d5db",
-      rowEvenBg: "#111827",
-      rowOddBg: "#1a2332",
-      rowText: "#e5e7eb",
-      border: "#374151",
-    },
     modal: {
       headerBg: "#171f2e",
       headerText: "#d1d5db",
@@ -384,17 +359,6 @@ export const darkTheme: Theme = {
       rowHoverBg: "#263c55",
       detailBg: "#171f2e",
       border: "#374151",
-    },
-    palette: {
-      primary: "#60a5fa",
-      primaryDark: "#3b82f6",
-      secondary: "#34d399",
-      tertiary: "#67e8f9",
-      background: "#0f172a",
-      surface: "#1e293b",
-      textPrimary: "#f1f5f9",
-      textSecondary: "#cbd5e1",
-      accent: "#8b7cf7",
     },
   },
   shadows: {
