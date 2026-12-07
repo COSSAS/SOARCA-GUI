@@ -131,22 +131,6 @@ export const PortHandle = styled(Handle)<{
   }}
 `;
 
-// Only an end point for arrows when several arrive at one step; connecting uses TargetHandle.
-export const IncomingHandle = styled(Handle)`
-  && {
-    pointer-events: none;
-
-    width: 1px;
-    min-width: 0;
-    /* Same height as TargetHandle so arrow tips stop at the same point. */
-    height: ${({ theme }) => theme.spacing.sm};
-    min-height: 0;
-    border: none;
-
-    background: transparent;
-  }
-`;
-
 // Invisible until a connection is dragged; then it covers the whole step so it is easy to hit.
 export const TargetHandle = styled(Handle)<{ $incomingKind?: ConnectionKind }>`
   && {

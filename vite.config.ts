@@ -1,11 +1,10 @@
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
 import { execSync } from "child_process";
 import fs from "node:fs";
 import type { ServerOptions as HttpsServerOptions } from "node:https";
 import path from "node:path";
 import sbom from "rollup-plugin-sbom";
 import { defineConfig, loadEnv, type Connect, type Plugin } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 // Serves config/auth-config.json at runtime, like nginx does in production,
 // so provider changes need no rebuild.
@@ -82,7 +81,8 @@ export default defineConfig(({ mode }) => {
   );
 
   return {
-    plugins: [react(), tsconfigPaths(), sbom(), authConfig()],
+    plugins: [react(), sbom(), authConfig()],
+    resolve: { tsconfigPaths: true },
     define: {
       __APP_VERSION__: JSON.stringify(getAppVersion()),
     },

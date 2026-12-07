@@ -261,6 +261,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
               editor={editing ? diagramEditor : undefined}
               selectedIds={selected}
               onSelect={state.select}
+              onOpenStep={state.openStep}
             />
           </WorkspacePanels>
         </WorkspaceScroll>
