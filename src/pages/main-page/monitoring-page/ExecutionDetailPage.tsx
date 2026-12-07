@@ -1,4 +1,4 @@
-import { QueryObserverResult, useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import {
   IconArrowLeft,
   IconInfoCircle,
@@ -8,7 +8,6 @@ import React from "react";
 import { useParams } from "react-router";
 
 import { getReportOfExecutionById } from "@/api/reporter";
-import { getErrorFromApiResponse } from "@/api/utils";
 import {
   Badge,
   CardBody,
@@ -23,6 +22,7 @@ import {
   FormLabel,
   Icon,
   Link,
+  QueryError,
   Spacer,
   Spinner,
   Tabs,
@@ -53,37 +53,30 @@ const TABS = { timeline: "timeline", detailed: "detailed" } as const;
 
 export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const query = useQuery({
     queryKey: ["report", executionId],
     queryFn: () => getReportOfExecutionById(executionId!),
     enabled: !!executionId,
     staleTime: 1000,
-    refetchOnWindowFocus: false,
     retry: false,
-    refetchInterval: (data) => {
-      if (!data) return false;
-      return data.status === SoarcaApiPlaybookExecutionStatus.ONGOING
-        ? 1000
-        : false;
-    },
-    refetchIntervalInBackground: true,
+    refetchInterval: ({ state: { data } }) =>
+      data?.status === SoarcaApiPlaybookExecutionStatus.ONGOING ? 1000 : false,
   });
 
-  const report: PlaybookExecutionReport | undefined = data;
+  const { data: report, refetch } = query;
   const steps = Object.values(report?.step_results || {});
   const status = getPlaybookStatusFromSoarcaStatus(report?.status);
-  const parsedError = getErrorFromApiResponse(error);
 
   const renderBody = () => {
-    if (isLoading)
+    if (query.isLoading)
       return (
         <CenteredCardContent>
           <Spinner $size={ThemeSize.Medium} />
         </CenteredCardContent>
       );
-    if (isError)
+    if (query.isLoadingError)
       return (
-        <Text>{parsedError?.message || "Could not load execution report"}</Text>
+        <QueryError query={query} fallback="Could not load execution report" />
       );
     if (!report) return <Text>No report data found for this execution.</Text>;
 

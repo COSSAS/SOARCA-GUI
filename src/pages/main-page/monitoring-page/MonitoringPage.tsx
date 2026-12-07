@@ -9,7 +9,6 @@ import React from "react";
 import { useNavigate } from "react-router";
 
 import { getReporterState } from "@/api/reporter";
-import { getErrorFromApiResponse } from "@/api/utils";
 import {
   Badge,
   CardBody,
@@ -20,6 +19,7 @@ import {
   CenteredCardContent,
   HeaderCell,
   Icon,
+  QueryError,
   Row,
   Spacer,
   Spinner,
@@ -39,7 +39,6 @@ import {
   computeDurationMs,
   formatDateTime,
   formatDuration,
-  groupBy,
   parseDate,
   PATHS,
   sortByNumber,
@@ -65,7 +64,7 @@ const parseReportToRows = (
   reports: PlaybookExecutionReport[],
 ): PlaybookRow[] => {
   const newestFirst = sortByNumber(
-    [...reports],
+    reports,
     (report) => parseDate(report.started)?.getTime(),
     false,
   );
@@ -84,30 +83,27 @@ const parseReportToRows = (
 
 export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data, isLoading, isError, error } = useQuery({
+  const query = useQuery({
     queryKey: ["monitoring"],
     queryFn: getReporterState,
-    refetchInterval: (_, query) => (query.state.error ? 10000 : 1000),
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: false,
+    refetchInterval: (q) => (q.state.error ? 10000 : 1000),
   });
 
-  const rows = parseReportToRows(data || []) as PlaybookRow[];
-  const parsedError = getErrorFromApiResponse(error);
+  const rows = parseReportToRows(query.data || []);
 
   const navigateToExecutionDetail = (executionId: string) => {
     navigate(PATHS.MONITORING.DETAIL.replace(":executionId", executionId));
   };
 
   const renderBody = () => {
-    if (isLoading)
+    if (query.isLoading)
       return (
         <CenteredCardContent>
           <Spinner $size={ThemeSize.Medium} />
         </CenteredCardContent>
       );
-    if (isError)
-      return <Text>{parsedError?.message || "Could not load executions"}</Text>;
+    if (query.isLoadingError)
+      return <QueryError query={query} fallback="Could not load executions" />;
     if (rows.length === 0)
       return <Text>It looks like nothing is happening...</Text>;
     return (
@@ -168,7 +164,7 @@ interface PlaybooksExecutionsCardHeaderProps {
 const PlaybooksExecutionsCardHeader: React.FC<
   PlaybooksExecutionsCardHeaderProps
 > = ({ rows }) => {
-  const groupedByStatus = groupBy(rows, (r) => r.status);
+  const groupedByStatus = Object.groupBy(rows, (r) => r.status);
 
   const executedCount =
     groupedByStatus[PlaybookExecutionStatus.Executed]?.length || 0;

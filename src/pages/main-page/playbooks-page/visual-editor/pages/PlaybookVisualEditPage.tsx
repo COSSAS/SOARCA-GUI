@@ -2,9 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router";
 
-import { getPlaybookById, updatePlaybook } from "@/api/playbooks";
-import { formatErrorForToast, getErrorFromApiResponse } from "@/api/utils";
-import { CenteredCardContent, Spinner, Text, ThemeSize } from "@/components";
+import { playbookQueries } from "@/api/playbookQueries";
+import { updatePlaybook } from "@/api/playbooks";
+import { formatErrorForToast } from "@/api/utils";
+import {
+  CenteredCardContent,
+  QueryError,
+  Spinner,
+  Text,
+  ThemeSize,
+} from "@/components";
 import type { Playbook } from "@/types";
 import { PATHS } from "@/utils";
 
@@ -18,23 +25,23 @@ export const PlaybookVisualEditPage: React.FC = () => {
   const { playbookId = "" } = useParams();
   const detailPath = PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId);
 
-  const {
-    data: playbook,
-    isLoading,
-    isError,
-    error,
-  } = useQuery({
-    queryKey: ["playbook", playbookId],
-    queryFn: () => getPlaybookById(playbookId),
-    enabled: !!playbookId,
+  const query = useQuery({
+    ...playbookQueries.detail(playbookId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const playbook = query.data;
 
   const updateMutation = useMutation({
     mutationFn: (data: Playbook) => updatePlaybook(playbookId, data),
     onSuccess: () => {
       toast.success("Playbook updated successfully!");
-      queryClient.invalidateQueries({ queryKey: ["playbook", playbookId] });
-      queryClient.invalidateQueries({ queryKey: ["playbooks"] });
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.detail(playbookId).queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: playbookQueries.list().queryKey,
+      });
     },
     onError: (err: Error) =>
       toast.error(formatErrorForToast(err, "Failed to update playbook")),
@@ -48,21 +55,17 @@ export const PlaybookVisualEditPage: React.FC = () => {
       },
     });
 
-  if (isLoading)
+  if (query.isLoading)
     return (
       <CenteredCardContent>
         <Spinner $size={ThemeSize.Medium} />
       </CenteredCardContent>
     );
 
-  if (isError || !playbook)
-    return (
-      <Text>
-        {isError
-          ? getErrorFromApiResponse(error)?.message || "Could not load playbook"
-          : "Playbook not found"}
-      </Text>
-    );
+  if (query.isLoadingError)
+    return <QueryError query={query} fallback="Could not load playbook" />;
+
+  if (!playbook) return <Text>Playbook not found</Text>;
 
   const spec = getSpec(playbook.spec_version);
   if (!spec) return <UnsupportedSpec version={playbook.spec_version} />;

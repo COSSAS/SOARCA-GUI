@@ -16,6 +16,7 @@ export * from "./Link";
 export * from "./Modal";
 export * from "./NotificationCard";
 export * from "./Popover";
+export * from "./QueryError";
 export * from "./RadioGroup";
 export * from "./SearchSelect";
 export * from "./Sidebar";

@@ -1,5 +1,5 @@
 import { loginUrl } from "@/auth/login";
-import { getAccessToken } from "@/auth/oidc";
+import { getAccessToken, isSigningOut } from "@/auth/oidc";
 import { ErrorResponse } from "@/types";
 
 const statusMessages: Partial<Record<number, string>> = {
@@ -13,6 +13,7 @@ export const PRINCIPAL_URL = "/api/principal/permissions";
 
 // A full page load clears data cached for the previous user.
 export function redirectToLogin(reason?: "expired") {
+  if (reason === "expired" && isSigningOut()) return;
   const returnTo = location.pathname + location.search + location.hash;
   window.location.assign(loginUrl({ returnTo, reason }));
 }
@@ -28,10 +29,16 @@ export class ApiError extends Error {
 }
 
 export function shouldRetryApiRequest(failures: number, error: unknown) {
-  return (
-    !(error instanceof ApiError && [401, 403].includes(error.status)) &&
-    failures < 3
-  );
+  if (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 429
+  ) {
+    return false;
+  }
+  return failures < 3;
 }
 
 export async function requestFromApi<T>(
