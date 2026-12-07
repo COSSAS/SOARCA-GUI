@@ -1,6 +1,12 @@
 import { useId } from "react";
 
-import { Badge, FormGroup, FormLabel, Select, ThemeSize } from "@/components";
+import {
+  Badge,
+  FormGroup,
+  FormLabel,
+  SearchSelect,
+  ThemeSize,
+} from "@/components";
 import type { Playbook } from "@/types";
 
 import type { EditPlaybook } from "../model/editor";
@@ -50,11 +56,13 @@ const SpecVersionField: React.FC<{
   return (
     <FormGroup>
       <FormLabel htmlFor={id}>CACAO version</FormLabel>
-      <Select
-        id={id}
+      <SearchSelect
+        inputId={id}
         $size={ThemeSize.Small}
+        $searchable={false}
+        $clearable={false}
         $value={version}
-        $onChange={onChange}
+        $onChange={(next) => next && onChange(next)}
         $options={SUPPORTED_SPEC_VERSIONS.map((value) => ({
           value,
           label: value,

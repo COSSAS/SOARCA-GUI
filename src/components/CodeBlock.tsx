@@ -22,7 +22,6 @@ const Frame = styled(ScrollArea)<{ $maxHeight?: string }>`
 const Pre = styled.pre<{ $copyable?: boolean }>`
   counter-reset: line;
 
-  margin: 0;
   padding: ${({ theme }) => theme.spacing.sm} 0;
   padding-right: ${({ $copyable }) => ($copyable ? "2.5rem" : 0)};
 

@@ -36,8 +36,6 @@ export const TitleRow = styled.div`
 export const PageTitle = styled.h2`
   overflow: hidden;
 
-  margin: 0;
-
   font: ${({ theme }) => theme.typography.h2.font};
   color: ${({ theme }) => theme.colors.text.primary};
   text-overflow: ellipsis;
@@ -64,10 +62,6 @@ export const DetailBody = styled.div<{
   min-height: 0;
 
   transition: grid-template-columns ${({ theme }) => theme.transitions.base};
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 `;
 
 export const DiagramFrame = styled.div`
@@ -92,7 +86,6 @@ export const FieldGrid = styled.dl`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: ${({ theme }) => theme.spacing.lg};
-  margin: 0;
 `;
 
 export const Field = styled.div<{ $wide?: boolean }>`
@@ -110,7 +103,6 @@ export const FieldLabel = styled.dt`
 `;
 
 export const FieldValue = styled.dd`
-  margin: 0;
   font: ${({ theme }) => theme.typography.body.font};
   color: ${({ theme }) => theme.colors.text.primary};
 `;
@@ -149,14 +141,12 @@ export const ReferenceItem = styled.div`
 `;
 
 export const Description = styled.p`
-  margin: 0;
   font: ${({ theme }) => theme.typography.body.font};
   color: ${({ theme }) => theme.colors.text.primary};
   white-space: pre-line;
 `;
 
 export const EmptyText = styled.p`
-  margin: 0;
   font: ${({ theme }) => theme.typography.caption.font};
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
