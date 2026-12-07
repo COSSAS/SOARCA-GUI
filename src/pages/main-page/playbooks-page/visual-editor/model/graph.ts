@@ -170,11 +170,12 @@ export const playbookToGraph = (
   spec: CacaoSpec,
   positions: Record<string, Position>,
   readOnly = false,
+  mappedVariables?: ReadonlySet<string>,
 ): { nodes: GraphNode[]; edges: GraphEdge[] } => {
   const links = getAllLinks(playbook, spec).filter(
     (link) => playbook.workflow[link.target],
   );
-  const issues = getAllIssues(playbook, spec);
+  const issues = getAllIssues(playbook, spec, mappedVariables);
   const incoming: Record<string, Link[]> = {};
   for (const link of links) (incoming[link.target] ??= []).push(link);
 

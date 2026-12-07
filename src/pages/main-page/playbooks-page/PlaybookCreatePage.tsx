@@ -13,8 +13,11 @@ import {
   CardContainer,
   CardHeader,
   CardTitle,
+  FormGroup,
+  FormLabel,
   Icon,
   Link,
+  RequiredMark,
   Spacer,
   ThemeVariant,
 } from "@/components";
@@ -106,8 +109,14 @@ export const PlaybookCreatePage: React.FC = () => {
           </MethodSelector>
 
           {method === "upload" ? (
-            <>
+            <FormGroup>
+              <FormLabel htmlFor="playbook-file">
+                Playbook file
+                <RequiredMark />
+              </FormLabel>
               <FileDrop
+                $inputId="playbook-file"
+                $required
                 $fileName={fileName}
                 $onChange={(content, filename) => {
                   setFileName(filename || "");
@@ -128,24 +137,32 @@ export const PlaybookCreatePage: React.FC = () => {
                 disabled={createMutation.isPending}
                 $hasError={!!error}
               />
-            </>
+            </FormGroup>
           ) : (
-            <CodeEditor
-              $value={jsonContent}
-              $onChange={(v) => {
-                setJsonContent(v);
-                setError("");
-                if (v.trim()) {
-                  const validation = validatePlaybookJson(v);
-                  if (!validation.valid)
-                    setError(validation.error || "Invalid JSON");
-                }
-              }}
-              placeholder="Paste or write your CACAO playbook JSON here..."
-              disabled={createMutation.isPending}
-              $hasError={!!error}
-              $minHeight="400px"
-            />
+            <FormGroup>
+              <FormLabel htmlFor="playbook-json">
+                Playbook JSON
+                <RequiredMark />
+              </FormLabel>
+              <CodeEditor
+                $inputId="playbook-json"
+                $required
+                $value={jsonContent}
+                $onChange={(v) => {
+                  setJsonContent(v);
+                  setError("");
+                  if (v.trim()) {
+                    const validation = validatePlaybookJson(v);
+                    if (!validation.valid)
+                      setError(validation.error || "Invalid JSON");
+                  }
+                }}
+                placeholder="Paste or write your CACAO playbook JSON here..."
+                disabled={createMutation.isPending}
+                $hasError={!!error}
+                $minHeight="400px"
+              />
+            </FormGroup>
           )}
 
           {error && <ErrorMessage>{error}</ErrorMessage>}

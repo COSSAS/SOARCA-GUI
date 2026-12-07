@@ -20,8 +20,8 @@ import {
 
 import { resolvePlaybook } from "@/api/store";
 import { triggerPlaybookById } from "@/api/trigger";
+import { ApiError } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
-import { Permissions, type Permission } from "@/auth/permissions";
 import { theme } from "@/theme";
 import type { Execution, Playbook, PlaybookResolve } from "@/types";
 
@@ -48,7 +48,7 @@ const resolved = (patch: Partial<PlaybookResolve>): PlaybookResolve => ({
   ...patch,
 });
 
-function renderModal(permissions?: Permission[]) {
+function renderModal(canReadMapping = true, currentPlaybook = playbook) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -62,14 +62,13 @@ function renderModal(permissions?: Permission[]) {
             isLoading: false,
             isLoggingOut: false,
             isError: false,
-            can: (permission) =>
-              permissions ? permissions.includes(permission) : true,
+            can: () => canReadMapping,
             logout: vi.fn(),
             retry: vi.fn(),
           }}
         >
           <RunPlaybookModal
-            playbook={playbook}
+            playbook={currentPlaybook}
             isOpen
             onClose={vi.fn()}
             onSuccess={vi.fn()}
@@ -132,7 +131,7 @@ describe("RunPlaybookModal", () => {
     renderModal();
     expect(
       await screen.findByText(
-        /Could not check which variables come from the playbook mapping/,
+        /Could not check the playbook's stored resources/,
       ),
     ).toBeTruthy();
     expect(runButton("Run with variables").disabled).toBe(true);
@@ -141,6 +140,21 @@ describe("RunPlaybookModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() =>
       expect(runButton("Run with variables").disabled).toBe(false),
+    );
+  });
+
+  it("does not submit manual values when mapping status is hidden", async () => {
+    vi.mocked(triggerPlaybookById).mockResolvedValue({} as Execution);
+    renderModal(false);
+
+    expect(screen.getByText(/can only run without variables/)).toBeTruthy();
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(runButton("Run with variables").disabled).toBe(true);
+    expect(runButton("Run without variables").disabled).toBe(false);
+
+    fireEvent.click(runButton("Run without variables"));
+    await waitFor(() =>
+      expect(triggerPlaybookById).toHaveBeenCalledWith(playbook.id, undefined),
     );
   });
 
@@ -198,20 +212,6 @@ describe("RunPlaybookModal", () => {
     );
   });
 
-  it("skips mapping resolution and sends all external variables without MappingRead permission", async () => {
-    vi.mocked(triggerPlaybookById).mockResolvedValue({} as Execution);
-    renderModal([Permissions.PlaybookRead, Permissions.PlaybookExecute]);
-
-    expect(resolvePlaybook).not.toHaveBeenCalled();
-    fireEvent.click(runButton("Run with variables"));
-    await waitFor(() =>
-      expect(triggerPlaybookById).toHaveBeenCalledWith(playbook.id, {
-        __token__: { type: "string", value: "" },
-        __host__: { type: "string", value: "a" },
-      }),
-    );
-  });
-
   it("blocks the run when a mapped variable cannot be read", async () => {
     vi.mocked(resolvePlaybook).mockResolvedValue(
       resolved({
@@ -222,10 +222,80 @@ describe("RunPlaybookModal", () => {
       }),
     );
     renderModal();
-    expect(
-      await screen.findByText(/Some mapped variables cannot be read/),
-    ).toBeTruthy();
+    expect(await screen.findByText("__token__: Missing")).toBeTruthy();
     expect(runButton("Run with variables").disabled).toBe(true);
     expect(runButton("Run without variables").disabled).toBe(true);
+  });
+
+  it("shows a structured 422 rejection from the trigger", async () => {
+    vi.mocked(resolvePlaybook).mockResolvedValue(
+      resolved({ ready: false, unmapped: ["__host__"] }),
+    );
+    vi.mocked(triggerPlaybookById).mockRejectedValue(
+      new ApiError(
+        422,
+        { status: 422, message: "Not ready", "original-call": "/trigger" },
+        {
+          playbook_id: playbook.id,
+          ready: false,
+          variables: [{ ref: "__token__", status: "deleted" }],
+          authentication_info: [
+            {
+              ref: "auth--1",
+              status: "incomplete",
+              fields: [{ field: "password", status: "missing" }],
+            },
+          ],
+          targets: [{ ref: "target--1", status: "type_mismatch", fields: [] }],
+          unmapped: ["__host__"],
+        },
+      ),
+    );
+    renderModal();
+    await waitFor(() =>
+      expect(runButton("Run with variables").disabled).toBe(false),
+    );
+    fireEvent.click(runButton("Run with variables"));
+    expect(await screen.findByText("__token__: Deleted")).toBeTruthy();
+    expect(screen.getByText("Nothing fills: __host__")).toBeTruthy();
+    expect(screen.getByText("auth--1: incomplete")).toBeTruthy();
+    expect(screen.getByText("auth--1 password: Missing")).toBeTruthy();
+    expect(screen.getByText("target--1: Type mismatch")).toBeTruthy();
+  });
+
+  it("blocks runs when resolve reports ready: false even without item details", async () => {
+    const noVarsPlaybook = {
+      id: "playbook--target",
+      target_definitions: { "http-api--1": { type: "http-api", name: "API" } },
+    } as unknown as Playbook;
+    vi.mocked(resolvePlaybook).mockResolvedValue({
+      playbook_id: noVarsPlaybook.id,
+      ready: false,
+      unmapped: [],
+      variables: [],
+    });
+    renderModal(true, noVarsPlaybook);
+    expect(
+      await screen.findByText(/This playbook isn't ready to run/),
+    ).toBeTruthy();
+    expect(runButton("Run playbook").disabled).toBe(true);
+  });
+
+  it("keeps a single Run playbook button when a playbook without external variables fails /resolve", async () => {
+    const targetPlaybook = {
+      id: "playbook--target-fail",
+      target_definitions: { "http-api--1": { type: "http-api", name: "API" } },
+    } as unknown as Playbook;
+    vi.mocked(resolvePlaybook).mockRejectedValue(new Error("Unavailable"));
+    renderModal(true, targetPlaybook);
+    expect(
+      await screen.findByText(
+        /Could not check the playbook's stored resources/,
+      ),
+    ).toBeTruthy();
+    expect(runButton("Run playbook").disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Run with variables" }),
+    ).toBeNull();
   });
 });

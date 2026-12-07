@@ -1,9 +1,11 @@
 import React, { createContext, useContext } from "react";
 import {
+  PopoverBody,
   PopoverContent,
   PopoverItemButton,
   PopoverTrigger,
 } from "./Popover.styles";
+import { ScrollArea } from "./ScrollArea";
 
 const PopoverContext = createContext<string | undefined>(undefined);
 
@@ -43,7 +45,9 @@ export const Popover: React.FC<PopoverProps> = ({
           popover="auto"
           $anchorName={anchorName}
         >
-          {children}
+          <ScrollArea verticalOnly>
+            <PopoverBody>{children}</PopoverBody>
+          </ScrollArea>
         </PopoverContent>
       </PopoverContext>
     </>

@@ -1,63 +1,55 @@
 import { useId } from "react";
 
 import {
-  Badge,
   FormGroup,
   FormLabel,
+  RequiredMark,
   SearchSelect,
   ThemeSize,
 } from "@/components";
 import type { Playbook } from "@/types";
+import { formatDateTime } from "@/utils";
 
-import type { EditPlaybook } from "../model/editor";
-import {
-  getExtraFields,
-  getOwnedPlaybookKeys,
-  setExtraFields,
-  setField,
-} from "../model/fields";
-import { getAllIssues, PLAYBOOK_OWNER } from "../model/rules";
+import { getOwnedPlaybookKeys } from "../model/fields";
+import { PLAYBOOK_OWNER } from "../model/rules";
 import {
   PLAYBOOK_TABS,
   SUPPORTED_SPEC_VERSIONS,
   type CacaoSpec,
   type PanelTab,
 } from "../model/specs";
-import { FieldInput } from "./FieldInput";
-import { IssueNotices } from "./IssueNotices";
-import { JsonFieldsEditor } from "./JsonFieldsEditor";
-import { Hint, PanelBody, PanelHeader, SpecBadgeRow } from "./Panel.styles";
-import { PanelFormContext } from "./panelForm";
-import { PanelTabContent, PanelTabs } from "./PanelTabs";
+import {
+  InfoRow,
+  OtherFields,
+  Section,
+  TabFields,
+  TabbedPanel,
+  type Update,
+} from "./panelSections";
+import { ExternalVariables } from "./ExternalVariables";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 type PlaybookPanelProps = {
   playbook: Playbook;
   spec: CacaoSpec;
-  edit: EditPlaybook;
   activeTab: PanelTab | undefined;
   onSelectTab: (tab: PanelTab) => void;
-  /** Only for a new playbook: an existing one keeps its CACAO version. */
-  onChangeSpec?: (version: string) => void;
 };
 
-const SpecVersionField: React.FC<{
+const SpecVersionSelect: React.FC<{
   version: string;
-  onChange?: (version: string) => void;
+  onChange: (version: string) => void;
 }> = ({ version, onChange }) => {
   const id = useId();
-  if (!onChange) {
-    return (
-      <SpecBadgeRow>
-        <Hint>CACAO version</Hint>
-        <Badge>{version}</Badge>
-      </SpecBadgeRow>
-    );
-  }
   return (
     <FormGroup>
-      <FormLabel htmlFor={id}>CACAO version</FormLabel>
+      <FormLabel htmlFor={id}>
+        CACAO version
+        <RequiredMark />
+      </FormLabel>
       <SearchSelect
         inputId={id}
+        $required
         $size={ThemeSize.Small}
         $searchable={false}
         $clearable={false}
@@ -72,67 +64,93 @@ const SpecVersionField: React.FC<{
   );
 };
 
-/** Shown when no step is selected. */
+const formatDate = (value?: string) =>
+  value ? formatDateTime(value) : "Not set";
+
+const Metadata: React.FC<{
+  playbook: Playbook;
+  /** Only for a new playbook in edit mode: an existing one keeps its CACAO version. */
+  onChangeSpec?: (version: string) => void;
+}> = ({ playbook, onChangeSpec }) => (
+  <Section title="Metadata">
+    <InfoRow label="ID" value={playbook.id} copyable />
+    <InfoRow label="Created by" value={playbook.created_by || "Not set"} />
+    <InfoRow label="Created" value={formatDate(playbook.created)} />
+    <InfoRow label="Modified" value={formatDate(playbook.modified)} />
+    {onChangeSpec ? (
+      <SpecVersionSelect
+        version={playbook.spec_version}
+        onChange={onChangeSpec}
+      />
+    ) : (
+      <InfoRow label="CACAO version" value={playbook.spec_version} />
+    )}
+  </Section>
+);
+
 export const PlaybookPanel: React.FC<PlaybookPanelProps> = ({
   playbook,
   spec,
-  edit,
   activeTab,
   onSelectTab,
-  onChangeSpec,
 }) => {
-  const issues = getAllIssues(playbook, spec).filter(
+  const workspace = useWorkspace();
+  const issues = workspace.issues.filter(
     (issue) => issue.ownerId === PLAYBOOK_OWNER,
   );
-  const playbookProblems = issues.filter((issue) => !issue.field);
   const tab =
-    PLAYBOOK_TABS.find((candidate) => candidate === activeTab) ?? "metadata";
-  const owned = getOwnedPlaybookKeys(spec);
+    PLAYBOOK_TABS.find((candidate) => candidate === activeTab) ?? "overview";
+  const variableFields =
+    spec.playbookFields.find((field) => field.key === "playbook_variables")
+      ?.entry ?? [];
+  const update: Update<Playbook> = (change) =>
+    workspace.change({ playbook: change });
 
   return (
-    <PanelFormContext
-      value={{ playbook, ownerId: PLAYBOOK_OWNER, tab, issues }}
+    <TabbedPanel
+      form={{
+        playbook,
+        ownerId: PLAYBOOK_OWNER,
+        tab,
+        issues,
+        readOnly: !workspace.editing,
+        jsonDrafts: workspace.jsonDrafts,
+        setJsonDraft: workspace.setJsonDraft,
+      }}
+      tabs={PLAYBOOK_TABS}
+      onSelectTab={onSelectTab}
     >
-      <PanelBody>
-        <PanelHeader>
-          <IssueNotices issues={playbookProblems} />
-          <PanelTabs tabs={PLAYBOOK_TABS} onSelectTab={onSelectTab} />
-        </PanelHeader>
-
-        <PanelTabContent>
-          <div>
-            {tab === "metadata" && (
-              <SpecVersionField
-                version={spec.version}
-                onChange={onChangeSpec}
-              />
-            )}
-            {spec.playbookFields
-              .filter((field) => field.tab === tab)
-              .map((field) => (
-                <FieldInput
-                  key={field.key}
-                  field={field}
-                  value={playbook[field.key]}
-                  path={field.key}
-                  onChange={(value) =>
-                    edit((p) => setField(p, field.key, value))
-                  }
-                />
-              ))}
-          </div>
-
-          {tab === "advanced" && (
-            <JsonFieldsEditor
-              label="Other fields"
-              hint="Other playbook fields, as JSON. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
-              path="advanced"
-              value={getExtraFields(playbook, owned)}
-              onChange={(extra) => edit((p) => setExtraFields(p, owned, extra))}
-            />
-          )}
-        </PanelTabContent>
-      </PanelBody>
-    </PanelFormContext>
+      <TabFields
+        tab={tab}
+        fields={spec.playbookFields.filter((field) => field.tab === tab)}
+        value={playbook}
+        onChange={update}
+      />
+      {tab === "overview" && (
+        <Metadata
+          playbook={playbook}
+          onChangeSpec={
+            workspace.editing && workspace.isNew
+              ? (version) =>
+                  update((current) => ({
+                    ...current,
+                    spec_version: version,
+                  }))
+              : undefined
+          }
+        />
+      )}
+      {tab === "variables" && (
+        <ExternalVariables playbook={playbook} fields={variableFields} />
+      )}
+      {tab === "advanced" && (
+        <OtherFields
+          value={playbook}
+          owned={getOwnedPlaybookKeys(spec)}
+          hint="Playbook fields without an input. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
+          onChange={update}
+        />
+      )}
+    </TabbedPanel>
   );
 };

@@ -65,6 +65,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       </Modal.Body>
       <Modal.Footer>
         <Button
+          type="button"
           $variant={$cancelVariant}
           $ghost
           disabled={$isPending}
@@ -73,6 +74,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           {$cancelLabel}
         </Button>
         <Button
+          type="button"
           $variant={$confirmVariant}
           disabled={$isPending}
           onClick={$onConfirm}

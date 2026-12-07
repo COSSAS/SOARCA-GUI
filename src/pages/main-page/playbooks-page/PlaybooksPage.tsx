@@ -162,7 +162,11 @@ export const PlaybooksPage: React.FC = () => {
         </CenteredCardContent>
       );
     if (query.isLoadingError)
-      return <QueryError query={query} fallback="Could not load playbooks" />;
+      return (
+        <CenteredCardContent>
+          <QueryError query={query} fallback="Could not load playbooks" />
+        </CenteredCardContent>
+      );
     if (sortedPlaybooks.length === 0)
       return (
         <Text>

@@ -1,31 +1,34 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
-import { FormGroup, Input, ThemeSize } from "@/components";
+import { FormGroup, FormLabel, Input, ThemeSize } from "@/components";
 import type { Playbook, Step } from "@/types";
 
-import type { EditPlaybook } from "../model/editor";
-import { renameCase, updateStep } from "../model/edits";
+import { updateStep } from "../model/edits";
 import {
   getExtraStepFields,
   getOwnedStepKeys,
   getStepFields,
   setExtraStepFields,
-  setField,
 } from "../model/fields";
-import { getAllIssues } from "../model/rules";
 import { STEP_TABS, type CacaoSpec, type PanelTab } from "../model/specs";
-import { FieldInput } from "./FieldInput";
-import { IssueNotices } from "./IssueNotices";
-import { JsonFieldsEditor } from "./JsonFieldsEditor";
-import { Hint, PanelBody, PanelHeader, SectionTitle } from "./Panel.styles";
-import { PanelFormContext } from "./panelForm";
-import { PanelTabContent, PanelTabs } from "./PanelTabs";
+import { getVariableUse } from "../model/variableUse";
+import { Hint, SpecBadgeRow } from "./Panel.styles";
+import {
+  InfoPopover,
+  InfoRow,
+  OtherFields,
+  Section,
+  TabFields,
+  TabbedPanel,
+  type Update,
+} from "./panelSections";
+import { ValueList } from "./FieldValue";
+import { useWorkspace } from "../../workspace/workspaceContext";
 
 type StepPanelProps = {
   playbook: Playbook;
   spec: CacaoSpec;
   stepId: string;
-  edit: EditPlaybook;
   activeTab: PanelTab | undefined;
   onSelectTab: (tab: PanelTab) => void;
 };
@@ -36,7 +39,7 @@ type CaseNameInputProps = {
   onRename: (name: string) => void;
 };
 
-/** Renames on blur. An empty or taken name goes back to the old one. */
+/** Renames on blur or Enter. An empty or taken name goes back to the old one. */
 const CaseNameInput: React.FC<CaseNameInputProps> = ({
   name,
   isTaken,
@@ -51,10 +54,71 @@ const CaseNameInput: React.FC<CaseNameInputProps> = ({
   return (
     <Input
       $size={ThemeSize.Small}
+      aria-label={`Case ${name}`}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        }
+      }}
     />
+  );
+};
+
+const renameCaseKey = (step: Step, oldKey: string, newKey: string): Step => ({
+  ...step,
+  // Rebuilt to keep the case order.
+  cases: Object.fromEntries(
+    Object.entries(step.cases ?? {}).map(([key, target]) => [
+      key === oldKey ? newKey : key,
+      target,
+    ]),
+  ),
+});
+
+const Cases: React.FC<{
+  step: Step;
+  editing: boolean;
+  onChange: Update<Step>;
+}> = ({ step, editing, onChange }) => (
+  <FormGroup>
+    <FormLabel as="span">Cases</FormLabel>
+    {Object.keys(step.cases ?? {}).map((key) =>
+      editing ? (
+        <CaseNameInput
+          key={key}
+          name={key}
+          isTaken={(name) => name in (step.cases ?? {})}
+          onRename={(name) =>
+            onChange((current) => renameCaseKey(current, key, name))
+          }
+        />
+      ) : (
+        <Hint key={key}>{key}</Hint>
+      ),
+    )}
+  </FormGroup>
+);
+
+/** Variables the step content uses without listing them in Input. */
+const UsedVariables: React.FC<{ names: string[] }> = ({ names }) => {
+  const labelId = useId();
+  return (
+    <FormGroup>
+      <SpecBadgeRow>
+        <FormLabel as="span" id={labelId}>
+          Used in this step
+        </FormLabel>
+        <InfoPopover
+          label="About variables used in this step"
+          text="Detected from names such as __example__ in the step's content, excluding Input, Output, and step variables. Edit the step's content to change these references."
+        />
+      </SpecBadgeRow>
+      <ValueList values={names} labelId={labelId} />
+    </FormGroup>
   );
 };
 
@@ -62,82 +126,88 @@ export const StepPanel: React.FC<StepPanelProps> = ({
   playbook,
   spec,
   stepId,
-  edit,
   activeTab,
   onSelectTab,
 }) => {
+  const workspace = useWorkspace();
   const step = playbook.workflow[stepId];
+  if (!step) return null;
+  const issues = workspace.issues.filter((issue) => issue.ownerId === stepId);
   const definition = spec.stepTypes[step.type];
-  const owned = getOwnedStepKeys(spec, definition);
-  const issues = getAllIssues(playbook, spec).filter(
-    (issue) => issue.ownerId === stepId,
+  const stepFields = getStepFields(spec, definition);
+  // Only actions use agents and targets, so other steps skip the tab.
+  const tabs = STEP_TABS.filter(
+    (candidate) =>
+      candidate !== "resources" ||
+      stepFields.some((field) => field.tab === "resources"),
   );
-  const stepProblems = issues.filter((issue) => !issue.field);
-  const tab =
-    STEP_TABS.find((candidate) => candidate === activeTab) ?? "details";
-  const tabFields = getStepFields(spec, definition).filter(
-    (field) => field.tab === tab,
+  const tab = tabs.find((candidate) => candidate === activeTab) ?? "overview";
+  const tabFields = stepFields.filter((field) => field.tab === tab);
+  const hasArguments = tabFields.some((field) => field.section === "Arguments");
+  const undeclared = getVariableUse(step).inputs.filter(
+    (name) => !step.in_args?.includes(name),
   );
-  const cases = step.cases;
-  const editStep = (change: (current: Step) => Step) =>
-    edit((p) => updateStep(p, stepId, change(p.workflow[stepId])));
+  const update: Update<Step> = (change) =>
+    workspace.change({
+      playbook: (current) => {
+        const saved = current.workflow[stepId];
+        return saved ? updateStep(current, stepId, change(saved)) : current;
+      },
+    });
 
   return (
-    <PanelFormContext value={{ playbook, step, ownerId: stepId, tab, issues }}>
-      <PanelBody>
-        <PanelHeader>
-          <IssueNotices issues={stepProblems} />
-          <PanelTabs tabs={STEP_TABS} onSelectTab={onSelectTab} />
-        </PanelHeader>
-
-        <PanelTabContent>
-          {tabFields.length > 0 && (
-            <div>
-              {tabFields.map((field) => (
-                <FieldInput
-                  key={field.key}
-                  field={field}
-                  value={step[field.key]}
-                  path={field.key}
-                  onChange={(value) =>
-                    editStep((current) => setField(current, field.key, value))
-                  }
-                />
-              ))}
-            </div>
-          )}
-
-          {tab === "details" && cases && (
-            <div>
-              <SectionTitle>Cases</SectionTitle>
-              <Hint>Rename a case here. Drag from "+ case" to add one.</Hint>
-              {Object.keys(cases).map((key) => (
-                <FormGroup key={key}>
-                  <CaseNameInput
-                    name={key}
-                    isTaken={(name) => name in cases}
-                    onRename={(name) =>
-                      edit((p) => renameCase(p, stepId, key, name))
-                    }
-                  />
-                </FormGroup>
-              ))}
-            </div>
-          )}
-
-          {tab === "advanced" && (
-            <JsonFieldsEditor
-              label="Other fields"
-              hint="Other step fields, as JSON. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
-              path="advanced"
-              value={getExtraStepFields(step, owned)}
-              onChange={(extra) =>
-                editStep((current) => setExtraStepFields(current, owned, extra))
-              }
-            />
-          )}
-        </PanelTabContent>
-      </PanelBody>
-    </PanelFormContext>
+    <TabbedPanel
+      form={{
+        playbook,
+        step,
+        ownerId: stepId,
+        tab,
+        issues,
+        readOnly: !workspace.editing,
+        jsonDrafts: workspace.jsonDrafts,
+        setJsonDraft: workspace.setJsonDraft,
+      }}
+      tabs={tabs}
+      onSelectTab={onSelectTab}
+    >
+      <TabFields
+        tab={tab}
+        fields={tabFields}
+        value={step}
+        onChange={update}
+        general={
+          tab === "overview" &&
+          step.cases && (
+            <Cases step={step} editing={workspace.editing} onChange={update} />
+          )
+        }
+        extras={{
+          Arguments: undeclared.length > 0 && (
+            <UsedVariables names={undeclared} />
+          ),
+        }}
+      />
+      {tab === "variables" && !hasArguments && undeclared.length > 0 && (
+        <Section title="Arguments">
+          <UsedVariables names={undeclared} />
+        </Section>
+      )}
+      {tab === "overview" && (
+        <Section title="Metadata">
+          <InfoRow label="Type" value={step.type} />
+          <InfoRow label="ID" value={stepId} copyable />
+        </Section>
+      )}
+      {tab === "advanced" && (
+        <OtherFields
+          value={step}
+          owned={getOwnedStepKeys(spec, definition)}
+          hint="Step fields without an input. SOARCA keeps only CACAO 2.0 fields and drops the rest when you save."
+          getExtra={getExtraStepFields}
+          setExtra={setExtraStepFields}
+          onChange={update}
+        />
+      )}
+    </TabbedPanel>
   );
 };

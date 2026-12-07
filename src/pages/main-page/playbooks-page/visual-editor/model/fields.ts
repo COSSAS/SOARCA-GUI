@@ -17,14 +17,22 @@ export const getStepFields = (
   definition: StepTypeDefinition | undefined,
 ): StepField[] => [...spec.commonFields, ...(definition?.fields ?? [])];
 
-/** Step keys edited by the form or the diagram. The rest is shown in the JSON box. */
+/** Form, identity and connection keys stay out of the editable JSON fields. */
 export const getOwnedStepKeys = (
   spec: CacaoSpec,
   definition: StepTypeDefinition | undefined,
 ): string[] => [
+  "id",
+  "uuid",
   "type",
   ...getStepFields(spec, definition).map((field) => field.key),
-  ...(definition?.connections ?? []),
+  "on_completion",
+  "on_success",
+  "on_failure",
+  "on_true",
+  "on_false",
+  "cases",
+  "next_steps",
 ];
 
 /** The fields for the JSON box. The layout extension is left out: it changes while dragging. */
