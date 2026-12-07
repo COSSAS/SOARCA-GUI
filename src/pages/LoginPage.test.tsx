@@ -17,7 +17,7 @@ import { signInErrorMessage } from "@/auth/login";
 import { signIn } from "@/auth/oidc";
 import { finishSignIn } from "@/auth/session";
 import { LoginPage } from "@/pages/LoginPage";
-import { theme } from "@/theme";
+import { darkTheme, theme } from "@/theme";
 import { ThemeModeCtx } from "@/theme/ThemeModeContext";
 import type { SignInProvider } from "@/types";
 import { PATHS } from "@/utils";
@@ -50,7 +50,11 @@ function CurrentLocation() {
   return <span data-testid="current-location">{pathname + search}</span>;
 }
 
-function renderLogin(path: string, auth: Partial<AuthState> = {}) {
+function renderLogin(
+  path: string,
+  auth: Partial<AuthState> = {},
+  palette = theme,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -58,6 +62,7 @@ function renderLogin(path: string, auth: Partial<AuthState> = {}) {
     user: null,
     noAccess: false,
     isLoading: false,
+    isLoggingOut: false,
     isError: false,
     can: () => false,
     logout: vi.fn(),
@@ -69,7 +74,7 @@ function renderLogin(path: string, auth: Partial<AuthState> = {}) {
       <ThemeModeCtx.Provider
         value={{ mode: "light", resolved: "light", setMode: () => {} }}
       >
-        <ThemeProvider theme={theme}>
+        <ThemeProvider theme={palette}>
           <AuthContext.Provider value={authState}>
             <MemoryRouter initialEntries={[path]}>
               <CurrentLocation />
@@ -121,6 +126,7 @@ describe("LoginPage providers", () => {
     renderLogin(`${PATHS.LOGIN}?return_to=%2Fplaybooks%2F1`);
     await screen.findByText(prompt);
     const [entraButton, authentikButton] = providerButtons();
+    expect(entraButton.querySelector(".tabler-icon-arrow-right")).toBeTruthy();
 
     fireEvent.click(entraButton);
     fireEvent.click(entraButton);
@@ -132,6 +138,23 @@ describe("LoginPage providers", () => {
       expect(button.getAttribute("aria-disabled")).toBe("true");
     }
   });
+
+  it.each([
+    ["light", theme],
+    ["dark", darkTheme],
+  ] as const)(
+    "keeps the label while the %s provider button loads",
+    async (_mode, palette) => {
+      renderLogin(PATHS.LOGIN, {}, palette);
+      await screen.findByText(prompt);
+      const [button] = providerButtons();
+      fireEvent.click(button);
+
+      expect(button.getAttribute("aria-busy")).toBe("true");
+      expect(button.textContent).toBe("Microsoft Entra");
+      expect(getComputedStyle(button).color).toBe("rgb(255, 255, 255)");
+    },
+  );
 
   it("explains that sign-in requires HTTPS in an insecure context", async () => {
     vi.stubGlobal("isSecureContext", false);

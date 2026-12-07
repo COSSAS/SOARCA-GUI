@@ -5,6 +5,7 @@ import { TablePage } from "@/components";
 import { PATHS } from "@/utils";
 
 import { TableTabs } from "./StorePages.styles";
+import { CacaoResourcesPage } from "./CacaoResourcesPage";
 import { SecretsPage } from "./SecretsPage";
 import { RESOURCE_TABS, resourceTabAt } from "./utils";
 import { VariablesPage } from "./VariablesPage";
@@ -12,6 +13,7 @@ import { VariablesPage } from "./VariablesPage";
 export function StorePage() {
   const { can } = useAuth();
   const { pathname } = useLocation();
+  const active = resourceTabAt(pathname)?.path;
 
   return (
     <TablePage>
@@ -22,8 +24,15 @@ export function StorePage() {
           </NavLink>
         ))}
       </TableTabs>
-      {resourceTabAt(pathname)?.path === PATHS.SECRETS ? (
+      {active === PATHS.SECRETS ? (
         <SecretsPage />
+      ) : active === PATHS.AUTHENTICATION_INFO ? (
+        <CacaoResourcesPage
+          key="authentication-info"
+          kind="authentication-info"
+        />
+      ) : active === PATHS.TARGETS ? (
+        <CacaoResourcesPage key="target" kind="target" />
       ) : (
         <VariablesPage />
       )}

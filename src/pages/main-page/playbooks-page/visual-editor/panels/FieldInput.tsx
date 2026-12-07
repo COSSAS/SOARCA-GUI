@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { ADDRESS_TYPES } from "@/cacaoResources";
 import {
   FormGroup,
   FormLabel,
@@ -126,8 +127,6 @@ const OptionsSelect: React.FC<ControlProps> = (props) => {
     );
   return <SearchSelect {...common} $value={selected[0]} $onChange={onChange} />;
 };
-
-const ADDRESS_TYPES = ["ipv4", "ipv6", "dname", "url", "l2mac", "vlan"];
 
 /** Edits one address type and its values. Other types of an imported playbook are kept. */
 const AddressInput: React.FC<ControlProps> = ({

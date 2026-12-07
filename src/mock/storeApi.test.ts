@@ -7,6 +7,7 @@ import {
   isStoreRoute,
   MAX_VERSIONS,
   validateVariableValue,
+  type MockPlaybook,
 } from "./storeApi";
 
 const PLAYBOOK = "playbook--1";
@@ -21,10 +22,15 @@ const playbookVariables: Variables = {
   __internal__: { type: "string" },
 };
 
-const setup = () => {
+const setup = (extra: Partial<MockPlaybook> = {}) => {
+  const playbook = {
+    id: PLAYBOOK,
+    playbook_variables: playbookVariables,
+    ...extra,
+  };
   const { handle, forgetPlaybook } = createStoreApi({
-    loadPlaybookVariables: async (id) =>
-      id === PLAYBOOK ? playbookVariables : null,
+    loadPlaybook: async (id) => (id === PLAYBOOK ? playbook : null),
+    loadPlaybooks: async () => [playbook],
     now: () => "2026-08-01T00:00:00Z",
   });
   const call = async (method: string, path: string, body?: unknown) => {
@@ -46,10 +52,213 @@ describe("isStoreRoute", () => {
     expect(isStoreRoute("/variable/fw-api-user/versions")).toBe(true);
     expect(isStoreRoute("/playbook/abc/mapping")).toBe(true);
     expect(isStoreRoute("/playbook/abc/resolve")).toBe(true);
+    expect(isStoreRoute("/cacao/authentication-info/")).toBe(true);
+    expect(isStoreRoute("/cacao/target/id/mapping")).toBe(true);
+    expect(isStoreRoute("/cacao/agent/")).toBe(false);
     expect(isStoreRoute("/playbook/")).toBe(false);
     expect(isStoreRoute("/playbook/abc")).toBe(false);
     expect(isStoreRoute("/trigger/playbook/abc")).toBe(false);
     expect(isStoreRoute("/secrets")).toBe(false);
+  });
+
+  describe("stored CACAO objects", () => {
+    const auth = "http-basic--test";
+    const target = "http-api--test";
+
+    it("accepts only empty credentials and mappings valid for the authentication type", async () => {
+      const call = setup();
+      expect(
+        (
+          await call("POST", "/cacao/authentication-info/", {
+            object: { id: auth, type: "http-basic", password: "plaintext" },
+          })
+        ).status,
+      ).toBe(422);
+      const created = await call("POST", "/cacao/authentication-info/", {
+        object: { id: auth, type: "http-basic", user_id: "", password: "" },
+      });
+      expect(created.status).toBe(201);
+      expect(created.headers?.Location).toContain(auth);
+      expect(
+        (
+          await call("PUT", `/cacao/authentication-info/${auth}/mapping`, {
+            version: 0,
+            fields: { token: { secret: "jira-token" } },
+          })
+        ).status,
+      ).toBe(422);
+      const saved = await call(
+        "PUT",
+        `/cacao/authentication-info/${auth}/mapping`,
+        {
+          version: 0,
+          fields: {
+            user_id: { variable: "fw-api-user", version: 1 },
+            password: { secret: "fw-api-password", version: 1 },
+          },
+        },
+      );
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({
+        version: 1,
+        fields: {
+          user_id: { variable: "fw-api-user", version: 1, status: "ok" },
+          password: {
+            secret: "fw-api-password",
+            version: 1,
+            status: "destroyed",
+          },
+        },
+      });
+      expect(
+        (
+          await call("PUT", `/cacao/authentication-info/${auth}/mapping`, {
+            version: 0,
+            fields: {},
+          })
+        ).status,
+      ).toBe(409);
+    });
+
+    it("rejects a target field that is both literal and mapped and checks versions", async () => {
+      const call = setup();
+      const object = {
+        id: target,
+        type: "http-api",
+        name: "Firewall",
+        address: { url: ["https://example.org"] },
+      };
+      expect((await call("POST", "/cacao/target/", { object })).status).toBe(
+        201,
+      );
+      expect(
+        (
+          await call("PUT", `/cacao/target/${target}/mapping`, {
+            version: 0,
+            fields: { "address.url": { secret: "jira-base-url" } },
+          })
+        ).status,
+      ).toBe(422);
+      expect(
+        (
+          await call("PUT", `/cacao/target/${target}`, {
+            version: 1,
+            object: { ...object, address: { url: [""] } },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await call("PUT", `/cacao/target/${target}/mapping`, {
+            version: 0,
+            fields: { "address.url": { secret: "jira-base-url" } },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await call("PUT", `/cacao/target/${target}`, { version: 2, object }))
+          .status,
+      ).toBe(422);
+      expect(
+        (await call("PUT", `/cacao/target/${target}`, { version: 1, object }))
+          .status,
+      ).toBe(409);
+    });
+
+    it("protects authentication referenced by targets and objects referenced by playbooks", async () => {
+      const call = setup({
+        target_definitions: {
+          [target]: { type: "http-api", name: "Firewall" },
+        },
+      });
+      await call("POST", "/cacao/authentication-info/", {
+        object: { id: auth, type: "http-basic" },
+      });
+      await call("POST", "/cacao/target/", {
+        object: {
+          id: target,
+          type: "http-api",
+          name: "Firewall",
+          authentication_info: auth,
+        },
+      });
+      expect(
+        (await call("DELETE", `/cacao/authentication-info/${auth}`)).status,
+      ).toBe(409);
+      expect((await call("DELETE", `/cacao/target/${target}`)).status).toBe(
+        409,
+      );
+    });
+
+    it("protects and retains variable versions pinned by object mappings", async () => {
+      const call = setup();
+      await call("POST", "/cacao/target/", {
+        object: { id: target, type: "http-api", name: "Firewall", port: "" },
+      });
+      await call("PUT", `/cacao/target/${target}/mapping`, {
+        version: 0,
+        fields: { port: { variable: "soc-mail-domain", version: 1 } },
+      });
+      expect((await call("DELETE", "/variable/soc-mail-domain")).status).toBe(
+        409,
+      );
+      for (let version = 1; version <= MAX_VERSIONS + 2; version++)
+        await call("PUT", "/variable/soc-mail-domain", {
+          version,
+          value: `v${version + 1}`,
+        });
+      const versions = (await call("GET", "/variable/soc-mail-domain/versions"))
+        .body as { version: number }[];
+      expect(versions.map((entry) => entry.version)).toContain(1);
+      expect(versions).toHaveLength(MAX_VERSIONS + 1);
+    });
+
+    it("resolves stored copies, their mappings and drift without returning secret values", async () => {
+      const sampleAuth = "http-basic--5d2e9a71-2e78-4e16-9e00-a29b8ae01300";
+      const sampleTarget = "http-api--9c41e0b2-6af2-4403-8c11-bff974f62948";
+      const call = setup({
+        playbook_variables: {},
+        authentication_info_definitions: {
+          [sampleAuth]: {
+            type: "http-basic",
+            name: "firewall-api",
+            user_id: "",
+            password: "",
+          },
+        },
+        target_definitions: {
+          [sampleTarget]: {
+            type: "http-api",
+            name: "perimeter-firewall",
+            address: { url: ["https://old.example.org"] },
+            port: "443",
+            authentication_info: sampleAuth,
+          },
+        },
+      });
+      const result = (await call("GET", `/playbook/${PLAYBOOK}/resolve`))
+        .body as PlaybookResolve;
+      expect(result.ready).toBe(true);
+      expect(result.authentication_info?.[0].fields).toEqual([
+        {
+          field: "user_id",
+          source: { variable: "fw-api-user" },
+          version: 2,
+          status: "ok",
+        },
+        {
+          field: "password",
+          source: { secret: "fw-api-password" },
+          version: 3,
+          status: "ok",
+        },
+      ]);
+      expect(result.targets?.[0].warnings).toContainEqual({
+        code: "drift",
+        field: "address.url",
+      });
+      expect(JSON.stringify(result)).not.toContain("soarca-svc");
+    });
   });
 });
 
@@ -179,13 +388,15 @@ describe("playbook mapping", () => {
     const call = setup();
     await call("PUT", `/playbook/${PLAYBOOK}/mapping`, {
       version: 0,
-      variables: { __user__: { variable: "fw-api-user" } },
+      variables: { __user__: { variable: "soc-mail-domain" } },
     });
     call.forgetPlaybook(PLAYBOOK);
     expect((await call("GET", `/playbook/${PLAYBOOK}/mapping`)).status).toBe(
       404,
     );
-    expect((await call("DELETE", "/variable/fw-api-user")).status).toBe(204);
+    expect((await call("DELETE", "/variable/soc-mail-domain")).status).toBe(
+      204,
+    );
   });
 
   it("is not ready while an external variable is unmapped", async () => {
@@ -194,6 +405,17 @@ describe("playbook mapping", () => {
       .body as PlaybookResolve;
     expect(resolve.variables).toEqual([]);
     expect(resolve.ready).toBe(false);
+  });
+
+  it("does not invent a secret type mismatch absent from the draft API", async () => {
+    const call = setup();
+    await call("PUT", `/playbook/${PLAYBOOK}/mapping`, {
+      version: 0,
+      variables: { __retries__: { secret: "jira-token" } },
+    });
+    const resolve = (await call("GET", `/playbook/${PLAYBOOK}/resolve`))
+      .body as PlaybookResolve;
+    expect(resolve.variables[0].status).toBe("ok");
   });
 
   it("reports the status of every mapped source", async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import toast from "react-hot-toast";
 import styled from "styled-components";
 
@@ -9,7 +9,6 @@ import {
   updateVariableValue,
 } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
-import { formatErrorForToast } from "@/api/utils";
 import { VARIABLE_TYPES } from "@/cacaoResources";
 import {
   Button,
@@ -17,6 +16,7 @@ import {
   FormLabel,
   Input,
   Modal,
+  Notice,
   RequiredMark,
   SearchSelect,
   ThemeVariant,
@@ -64,41 +64,38 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
   const valueRequired = type === "bool";
   const valueError = validateVariableValue(type, value, valueRequired);
 
-  const descriptionSaved = useRef(false);
   const mutation = useMutation({
     mutationFn: async () => {
       if (!variable) {
         return createVariable({ name, type, value, description });
       }
-      descriptionSaved.current = false;
       // A new description keeps the version, so it is saved first. If updating the
       // value then fails, updating the cached description ensures a retry skips it.
-      if (description !== variable.description) {
+      const savesDescription = description !== variable.description;
+      if (savesDescription) {
         const updated = await updateVariableDescription(
           variable.name,
           description,
         );
-        descriptionSaved.current = true;
         queryClient.setQueryData<StoredVariable[]>(
           storeQueries.variables().queryKey,
           (list) => list?.map((v) => (v.name === updated.name ? updated : v)),
         );
       }
-      if (value !== variable.value) {
+      if (value === variable.value) return;
+      try {
         await updateVariableValue(variable.name, variable.version, value);
+      } catch (error) {
+        if (!savesDescription) throw error;
+        throw new Error(
+          `The description was saved, but the value was not. ${error instanceof Error ? error.message : ""}`,
+          { cause: error },
+        );
       }
     },
     onSuccess: () => {
       toast.success(variable ? "Variable saved" : "Variable created");
       onClose();
-    },
-    onError: (err: Error) => {
-      const message = formatErrorForToast(err, "Could not save the variable");
-      toast.error(
-        descriptionSaved.current
-          ? `The description was saved, but the value was not. ${message}`
-          : message,
-      );
     },
     onSettled: () =>
       Promise.all([
@@ -142,6 +139,12 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
         }}
       >
         <Modal.Body>
+          {mutation.error && (
+            <Notice
+              variant={ThemeVariant.Error}
+              message={mutation.error.message}
+            />
+          )}
           <FormGroup>
             <FormLabel htmlFor="variable-name">
               Name

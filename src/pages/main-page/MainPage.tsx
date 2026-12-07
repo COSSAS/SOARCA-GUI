@@ -24,6 +24,7 @@ import { PATHS } from "@/utils";
 
 import {
   Button,
+  ButtonIndicator,
   Icon,
   NavItem,
   Popover,
@@ -190,10 +191,11 @@ export const MainPage: React.FC = () => {
                   <Button
                     $variant={ThemeVariant.Error}
                     $fullWidth
+                    $loading={auth.isLoggingOut}
                     onClick={auth.logout}
                   >
-                    <Icon $icon={IconLogout} />
                     Log out
+                    <ButtonIndicator $icon={IconLogout} />
                   </Button>
                 </AccountMenuContent>
               </Popover>
