@@ -105,6 +105,9 @@ export const VariableFormModal: React.FC<VariableFormModalProps> = ({
         queryClient.invalidateQueries({
           queryKey: storeQueries.variables().queryKey,
         }),
+        queryClient.invalidateQueries({
+          queryKey: storeQueries.resolveAll(),
+        }),
         variable &&
           queryClient.invalidateQueries({
             queryKey: storeQueries.variableVersions(variable.name).queryKey,

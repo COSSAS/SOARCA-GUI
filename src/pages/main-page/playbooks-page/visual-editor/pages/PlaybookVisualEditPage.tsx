@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { updatePlaybook } from "@/api/playbooks";
+import { storeQueries } from "@/api/storeQueries";
 import { formatErrorForToast } from "@/api/utils";
 import {
   CenteredCardContent,
@@ -42,6 +43,12 @@ export const PlaybookVisualEditPage: React.FC = () => {
       });
       queryClient.invalidateQueries({
         queryKey: playbookQueries.list().queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: storeQueries.mapping(playbookId).queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: storeQueries.resolve(playbookId).queryKey,
       });
     },
     onError: (err: Error) =>

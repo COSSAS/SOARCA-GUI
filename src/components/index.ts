@@ -19,6 +19,7 @@ export * from "./NotificationCard";
 export * from "./Popover";
 export * from "./QueryError";
 export * from "./RadioGroup";
+export * from "./ReferenceStatusBadge";
 export * from "./ScrollArea";
 export * from "./SearchSelect";
 export * from "./Sidebar";

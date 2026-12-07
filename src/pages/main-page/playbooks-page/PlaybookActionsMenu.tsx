@@ -14,10 +14,12 @@ import styled from "styled-components";
 
 import { playbookQueries } from "@/api/playbookQueries";
 import { deletePlaybook } from "@/api/playbooks";
+import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
 import { formatErrorForToast } from "@/api/utils";
 import { RequirePermission } from "@/auth/AuthGate";
 import { Permissions } from "@/auth/permissions";
+import { getExternalVariables } from "@/cacaoResources";
 import {
   ConfirmDialog,
   downloadExport,
@@ -67,9 +69,7 @@ export const PlaybookActionsMenu: React.FC<PlaybookActionsMenuProps> = ({
     null,
   );
 
-  const hasExternalVars = Object.values(playbook.playbook_variables ?? {}).some(
-    (variable) => variable.external === true,
-  );
+  const hasExternalVars = getExternalVariables(playbook).length > 0;
 
   const navigateToExecution = (data: Execution) => {
     if (data?.execution_id) {
@@ -98,6 +98,14 @@ export const PlaybookActionsMenu: React.FC<PlaybookActionsMenuProps> = ({
       toast.success("Playbook deleted");
       queryClient.removeQueries({
         queryKey: playbookQueries.detail(playbook.id).queryKey,
+        exact: true,
+      });
+      queryClient.removeQueries({
+        queryKey: storeQueries.mapping(playbook.id).queryKey,
+        exact: true,
+      });
+      queryClient.removeQueries({
+        queryKey: storeQueries.resolve(playbook.id).queryKey,
         exact: true,
       });
       return queryClient.invalidateQueries({
