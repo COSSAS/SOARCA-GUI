@@ -113,24 +113,26 @@ export const PlaybookDetailPage: React.FC = () => {
 
   if (query.isLoadingError || !playbook) {
     return (
-      <Spacer $direction="vertical" $gap="lg" $align="start">
-        <Link $to={PATHS.PLAYBOOKS.BASE}>
-          <Icon $icon={IconArrowLeft} />
-          Back to playbooks
-        </Link>
-        <CardContainer>
-          <CardHeader>
-            <CardTitle>Playbook</CardTitle>
-          </CardHeader>
-          <CardBody>
-            {query.isLoadingError ? (
-              <QueryError query={query} fallback="Could not load playbook" />
-            ) : (
-              <Text>Playbook not found</Text>
-            )}
-          </CardBody>
-        </CardContainer>
-      </Spacer>
+      <DetailPage>
+        <Spacer $direction="vertical" $gap="lg" $align="start">
+          <Link $to={PATHS.PLAYBOOKS.BASE}>
+            <Icon $icon={IconArrowLeft} />
+            Back to playbooks
+          </Link>
+          <CardContainer>
+            <CardHeader>
+              <CardTitle>Playbook</CardTitle>
+            </CardHeader>
+            <CardBody>
+              {query.isLoadingError ? (
+                <QueryError query={query} fallback="Could not load playbook" />
+              ) : (
+                <Text>Playbook not found</Text>
+              )}
+            </CardBody>
+          </CardContainer>
+        </Spacer>
+      </DetailPage>
     );
   }
 

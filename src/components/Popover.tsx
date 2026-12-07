@@ -11,12 +11,14 @@ export interface PopoverProps extends React.HTMLAttributes<HTMLDivElement> {
   id: string;
   $label: string;
   $trigger: React.ReactNode;
+  $compact?: boolean;
   children: React.ReactNode;
 }
 
 export const Popover: React.FC<PopoverProps> = ({
   $label,
   $trigger,
+  $compact,
   id,
   children,
   ...contentProps
@@ -28,16 +30,14 @@ export const Popover: React.FC<PopoverProps> = ({
       <PopoverTrigger
         type="button"
         $anchorName={anchorName}
+        $compact={$compact}
         popoverTarget={id}
-        aria-controls={id}
         aria-label={$label}
       >
         {$trigger}
       </PopoverTrigger>
-      <PopoverContext.Provider value={id}>
+      <PopoverContext value={id}>
         <PopoverContent
-          role="group"
-          aria-label={$label}
           {...contentProps}
           id={id}
           popover="auto"
@@ -45,7 +45,7 @@ export const Popover: React.FC<PopoverProps> = ({
         >
           {children}
         </PopoverContent>
-      </PopoverContext.Provider>
+      </PopoverContext>
     </>
   );
 };

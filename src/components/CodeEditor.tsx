@@ -32,6 +32,10 @@ const EditorTextarea = styled.textarea<{
     outline: none;
   }
 
+  &:read-only:focus {
+    background-color: ${({ theme }) => theme.colors.background.secondary};
+  }
+
   &:disabled {
     cursor: not-allowed;
     opacity: ${({ theme }) => theme.interactions.disabledOpacity};
@@ -40,11 +44,14 @@ const EditorTextarea = styled.textarea<{
 
 export interface CodeEditorProps extends React.HTMLAttributes<HTMLDivElement> {
   $value: string;
-  $onChange: (value: string) => void;
+  $onChange?: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** Shows the text without letting the user change it. */
+  readOnly?: boolean;
   $hasError?: boolean;
   $minHeight?: string;
+  $required?: boolean;
   /** Id of the textarea, so a label can point to it. */
   $inputId?: string;
 }
@@ -71,8 +78,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   $onChange,
   placeholder,
   disabled,
+  readOnly,
   $hasError,
   $minHeight,
+  $required,
   $inputId,
   ...rest
 }) => {
@@ -81,9 +90,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       <EditorTextarea
         id={$inputId}
         value={$value}
-        onChange={(e) => $onChange(e.target.value)}
+        onChange={(e) => $onChange?.(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
+        readOnly={readOnly}
+        aria-required={$required || undefined}
         $hasError={$hasError}
         $minHeight={$minHeight}
       />

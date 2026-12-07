@@ -36,9 +36,29 @@ export const PageContainer = styled.div<PageContainerProps>`
 /** Centers its content, such as a loading spinner, in the space it is given. */
 export const CenteredCardContent = styled.div`
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
 
-  height: 100%;
+  width: 100%;
   min-height: 12rem;
+`;
+
+/** A row of header controls, such as filters, a search box and buttons. */
+export const HeaderActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.md};
+  align-items: center;
+
+  min-width: 0;
+
+  > input:not([type="checkbox"]):not([type="radio"]) {
+    width: 15rem;
+    max-width: 100%;
+  }
+
+  > select {
+    width: 9rem;
+  }
 `;
