@@ -17,6 +17,13 @@ import { PlaybookVisualCreatePage } from "./PlaybookVisualCreatePage";
 
 const navigate = vi.fn();
 const saveFailed = vi.fn();
+const features = vi.hoisted(() => ({ storedResources: true }));
+vi.mock("@/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/auth/permissions")>()),
+  get STORED_RESOURCES_AVAILABLE() {
+    return features.storedResources;
+  },
+}));
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
@@ -58,9 +65,26 @@ vi.mock("./workspace/PlaybookWorkspace", () => ({
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  features.storedResources = true;
 });
 
 describe("PlaybookVisualCreatePage", () => {
+  it("rejects mapping changes before saving a playbook while resource integration is disabled", async () => {
+    features.storedResources = false;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PlaybookVisualCreatePage />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveFailed).toHaveBeenCalled());
+    expect((saveFailed.mock.calls[0][0] as Error).message).toBe(
+      "Stored resource mappings are not available yet.",
+    );
+    expect(createPlaybook).not.toHaveBeenCalled();
+    expect(savePlaybookMapping).not.toHaveBeenCalled();
+  });
+
   it("retries a failed mapping without creating a second playbook", async () => {
     vi.mocked(createPlaybook).mockResolvedValue({
       id: "playbook--saved",

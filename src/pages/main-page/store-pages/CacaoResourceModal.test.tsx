@@ -193,6 +193,26 @@ describe("CacaoResourceModal", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
+  it.each([
+    { canReadAuth: true, label: "Account" },
+    { canReadAuth: false, label: auth.object.id },
+  ])(
+    "shows a read-only target's authentication with read permission $canReadAuth",
+    async ({ canReadAuth, label }) => {
+      renderModal(
+        "target",
+        [
+          Permissions.TargetRead,
+          ...(canReadAuth ? [Permissions.AuthenticationInfoRead] : []),
+        ],
+        target,
+      );
+      expect(await screen.findByText(label)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+      if (!canReadAuth) expect(store.getCacaoResources).not.toHaveBeenCalled();
+    },
+  );
+
   it("maps one target address without losing other fields", async () => {
     const updated = {
       ...target,

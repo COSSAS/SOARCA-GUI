@@ -207,10 +207,10 @@ export const PlaybooksPage: React.FC = () => {
             <Button
               $variant={ThemeVariant.Primary}
               $ghost
-              onClick={() => navigate(PATHS.PLAYBOOKS.UPLOAD)}
+              onClick={() => navigate(PATHS.PLAYBOOKS.IMPORT)}
             >
               <Icon $icon={IconUpload} />
-              Upload
+              Import
             </Button>
             <Button
               $variant={ThemeVariant.Primary}

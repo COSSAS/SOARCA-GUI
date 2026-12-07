@@ -62,6 +62,7 @@ import { ThemeModeControl } from "./ThemeModeControl";
 interface NavRoute {
   label: string;
   icon: TablerIcon;
+  allowAnonymous?: boolean;
   /** The item opens the first permitted page and is active on any of them. */
   pages: readonly { path: string; permission?: Permission }[];
 }
@@ -82,7 +83,12 @@ const NAV_ROUTES: NavRoute[] = [
       { path: PATHS.MONITORING.BASE, permission: Permissions.PlaybookRead },
     ],
   },
-  { label: "Resources", icon: IconStack2, pages: RESOURCE_TABS },
+  {
+    label: "Resources",
+    icon: IconStack2,
+    pages: RESOURCE_TABS,
+    allowAnonymous: true,
+  },
   { label: "Settings", icon: IconSettings, pages: [{ path: PATHS.SETTINGS }] },
 ];
 
@@ -141,7 +147,10 @@ export const MainPage: React.FC = () => {
           {!auth.isLoading &&
             NAV_ROUTES.map((route) => {
               const target = route.pages.find(
-                (page) => !page.permission || auth.can(page.permission),
+                (page) =>
+                  (route.allowAnonymous && auth.user?.anonymous) ||
+                  !page.permission ||
+                  auth.can(page.permission),
               );
               if (!target) return null;
               return (

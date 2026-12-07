@@ -1,5 +1,7 @@
 import styled from "styled-components";
 
+import { ScrollArea } from "@/components";
+
 import { panelWidth } from "./SidePanel.styles";
 
 // Fills MainArea directly so panels scroll independently inside the viewport.
@@ -40,6 +42,10 @@ export const PageTitle = styled.h2`
   color: ${({ theme }) => theme.colors.text.primary};
   text-overflow: ellipsis;
   white-space: nowrap;
+`;
+
+export const WorkspaceScroll = styled(ScrollArea)`
+  flex: 1;
 `;
 
 // Both panels are wide, so commands and scripts fit.

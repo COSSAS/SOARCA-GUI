@@ -21,6 +21,7 @@ import {
 
 import * as store from "@/api/store";
 import { AuthContext } from "@/auth/AuthContext";
+import { STORED_RESOURCES_UNAVAILABLE_MESSAGE } from "@/auth/permissions";
 import { theme } from "@/theme";
 import type { MappingSource, Playbook } from "@/types";
 import { createEmptyPlaybook } from "../model/edits";
@@ -42,6 +43,13 @@ vi.mock("@/api/store", () => ({
   updateVariableDescription: vi.fn(),
   updateVariableValue: vi.fn(),
 }));
+const features = vi.hoisted(() => ({ storedResources: true }));
+vi.mock("@/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/auth/permissions")>()),
+  get STORED_RESOURCES_AVAILABLE() {
+    return features.storedResources;
+  },
+}));
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -60,6 +68,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  features.storedResources = true;
 });
 
 beforeEach(() => {
@@ -82,6 +91,7 @@ const renderEditor = (
   change = vi.fn(),
   canEditMapping = true,
   mappingState: Partial<{
+    canRead: boolean;
     known: boolean;
     loading: boolean;
     error: string;
@@ -146,6 +156,38 @@ const renderEditor = (
   );
 
 describe("ExternalVariables", () => {
+  it("disables stored sources but keeps manual variables editable in preview mode", () => {
+    features.storedResources = false;
+    const change = vi.fn();
+    const playbook = {
+      ...createEmptyPlaybook("cacao-2.0"),
+      playbook_variables: { __host__: { type: "string", external: true } },
+    };
+    renderEditor(playbook, {}, true, change, false, { canRead: false });
+    for (const name of [
+      "Add stored variable or secret",
+      "Choose source for __host__",
+    ]) {
+      const button = screen.getByRole<HTMLButtonElement>("button", { name });
+      expect(button.disabled).toBe(true);
+      expect(button.title).toBe(STORED_RESOURCES_UNAVAILABLE_MESSAGE);
+      fireEvent.click(button);
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit external variable __host__" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Constant" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const action = change.mock.calls[0][0] as WorkspaceChange;
+    expect(
+      action.playbook?.(playbook).playbook_variables?.__host__.constant,
+    ).toBe(true);
+    expect(store.resolvePlaybook).not.toHaveBeenCalled();
+    expect(store.getVariables).not.toHaveBeenCalled();
+    expect(store.getSecrets).not.toHaveBeenCalled();
+  });
+
   it("shows unmapped declarations and mapping status without exposing values", async () => {
     vi.mocked(store.getSecrets).mockResolvedValue([]);
     vi.mocked(store.getVariables).mockResolvedValue([]);

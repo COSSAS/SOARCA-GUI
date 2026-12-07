@@ -6,6 +6,7 @@ import { playbookQueries } from "@/api/playbookQueries";
 import { createPlaybook, updatePlaybook } from "@/api/playbooks";
 import { deletePlaybookMapping, savePlaybookMapping } from "@/api/store";
 import { storeQueries } from "@/api/storeQueries";
+import { STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import type { MappingSource, Playbook } from "@/types";
 
 export type MappingDraft = {
@@ -42,6 +43,8 @@ export const useSavePlaybook = (playbookId?: string) => {
 
   const mutation = useMutation({
     mutationFn: async ({ data, mapping }: SaveRequest) => {
+      if (mapping.changed && !STORED_RESOURCES_AVAILABLE)
+        throw new Error("Stored resource mappings are not available yet.");
       const id = playbookId ?? createdId.current;
       const saved = id
         ? await updatePlaybook(id, { ...data, id })
