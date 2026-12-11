@@ -29,6 +29,7 @@ import FileDrop from "@/components/FileDrop";
 import { MethodButton, MethodSelector } from "./PlaybookCreatePage.styles";
 import { ActionButtons, ErrorMessage } from "./shared.styles";
 import { validatePlaybookJson } from "./utils";
+import { useUnsavedChanges } from "./workspace/useUnsavedChanges";
 
 type CreationMethod = "upload" | "editor";
 
@@ -39,6 +40,9 @@ export const PlaybookCreatePage: React.FC = () => {
   const [jsonContent, setJsonContent] = useState<string>("");
   const [fileName, setFileName] = useState<string>("");
   const [error, setError] = useState<string>("");
+  const { markSaved, leaveDialog } = useUnsavedChanges(
+    jsonContent.trim() !== "",
+  );
 
   const createMutation = useMutation({
     mutationFn: (playbook: Playbook) => createPlaybook(playbook),
@@ -47,6 +51,7 @@ export const PlaybookCreatePage: React.FC = () => {
       queryClient.invalidateQueries({
         queryKey: playbookQueries.list().queryKey,
       });
+      markSaved();
       navigate(PATHS.PLAYBOOKS.BASE);
     },
     onError: (err: Error) => {
@@ -186,6 +191,7 @@ export const PlaybookCreatePage: React.FC = () => {
           </ActionButtons>
         </CardBody>
       </CardContainer>
+      {leaveDialog}
     </Spacer>
   );
 };
