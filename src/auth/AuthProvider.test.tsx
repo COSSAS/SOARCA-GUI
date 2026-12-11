@@ -1,34 +1,74 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import toast from "react-hot-toast";
+  createMemoryRouter,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from "react-router";
 import { ThemeProvider } from "styled-components";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "@/auth/AuthProvider";
 import { useAuth } from "@/auth/AuthContext";
-import { isSigningOut, resetSigningOut } from "@/auth/oidc";
+import { beginSignOut, isSigningOut, resetSigningOut } from "@/auth/oidc";
 import { loadSession } from "@/auth/session";
 import { Button } from "@/components/Button";
+import { useUnsavedChanges } from "@/pages/main-page/playbooks-page/workspace/useUnsavedChanges";
 import { theme } from "@/theme";
+import { PATHS } from "@/utils";
 
 vi.mock("@/auth/session", () => ({ loadSession: vi.fn() }));
+
+const originalShowModal = HTMLDialogElement.prototype.showModal;
+const originalClose = HTMLDialogElement.prototype.close;
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
+
+afterAll(() => {
+  HTMLDialogElement.prototype.showModal = originalShowModal;
+  HTMLDialogElement.prototype.close = originalClose;
+});
 
 afterEach(() => {
   cleanup();
   resetSigningOut();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
-function renderSignOutButton() {
+function EditorWithUnsavedChanges() {
+  const { user, logout } = useAuth();
+  const { leaveDialog } = useUnsavedChanges(true);
+  return (
+    user && (
+      <>
+        <Button onClick={logout}>Log out</Button>
+        {leaveDialog}
+      </>
+    )
+  );
+}
+
+function SignOutTarget() {
+  const state: unknown = useLocation().state;
+  return <p>Signing out {JSON.stringify(state)}</p>;
+}
+
+function renderApp() {
   vi.mocked(loadSession).mockResolvedValue({
     user: {
       subject: "user",
@@ -38,67 +78,53 @@ function renderSignOutButton() {
     },
     noAccess: false,
   });
-  vi.stubGlobal("localStorage", { getItem: () => "{}" });
-
-  function SignOutButton() {
-    const { user, logout, isLoggingOut } = useAuth();
-    return (
-      user && (
-        <Button $loading={isLoggingOut} onClick={logout}>
-          Log out
-        </Button>
-      )
-    );
-  }
-
+  const router = createMemoryRouter([
+    {
+      path: "*",
+      element: (
+        <AuthProvider>
+          <Outlet />
+        </AuthProvider>
+      ),
+      children: [
+        { index: true, element: <EditorWithUnsavedChanges /> },
+        { path: PATHS.LOGOUT.slice(1), element: <SignOutTarget /> },
+      ],
+    },
+  ]);
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ThemeProvider theme={theme}>
-        <AuthProvider>
-          <SignOutButton />
-        </AuthProvider>
+        <RouterProvider router={router} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  return screen.findByRole("button", { name: "Log out" });
 }
 
-it("keeps sign-out in progress until navigation, and resets it on page restoration", async () => {
-  const request = vi.fn(() => new Promise<never>(() => {}));
-  vi.stubGlobal("navigator", { locks: { request } });
-  const button = await renderSignOutButton();
+it("asks before logging out of a page with unsaved changes", async () => {
+  renderApp();
 
-  fireEvent.click(button);
-  expect(button.getAttribute("aria-busy")).toBe("true");
-  expect(button.textContent).toBe("Log out");
-  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Stay" }));
+  expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
+  expect(screen.queryByText(/Signing out/)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
+  expect(await screen.findByText('Signing out {"signOut":true}')).toBeTruthy();
+});
+
+it("resets sign-out when the page is restored from the back-forward cache", async () => {
+  renderApp();
+  await screen.findByRole("button", { name: "Log out" });
+  vi.stubGlobal("navigator", {
+    locks: { request: () => new Promise<never>(() => {}) },
+  });
+  vi.stubGlobal("localStorage", { getItem: () => "{}" });
+  // A sign-out that never finishes, as when the browser has already left.
+  void beginSignOut();
   expect(isSigningOut()).toBe(true);
-  expect(request).toHaveBeenCalledTimes(1);
 
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   expect(isSigningOut()).toBe(false);
-  expect(button.getAttribute("aria-busy")).toBeNull();
-});
-
-it("clears the logout loading state and reports a sign-out failure", async () => {
-  let rejectSignOut!: (error: Error) => void;
-  vi.stubGlobal("navigator", {
-    locks: {
-      request: () =>
-        new Promise<never>((_, reject) => (rejectSignOut = reject)),
-    },
-  });
-  const errorToast = vi.spyOn(toast, "error").mockReturnValue("sign-out");
-  const button = await renderSignOutButton();
-
-  fireEvent.click(button);
-  expect(button.getAttribute("aria-busy")).toBe("true");
-  rejectSignOut(new Error("Cannot clear credentials"));
-
-  await waitFor(() => expect(button.getAttribute("aria-busy")).toBeNull());
-  expect(isSigningOut()).toBe(false);
-  expect(errorToast).toHaveBeenCalledWith(
-    "Could not sign you out. Please try again.",
-    { id: "sign-out" },
-  );
 });

@@ -62,7 +62,6 @@ function renderLogin(
     user: null,
     noAccess: false,
     isLoading: false,
-    isLoggingOut: false,
     isError: false,
     can: () => false,
     logout: vi.fn(),

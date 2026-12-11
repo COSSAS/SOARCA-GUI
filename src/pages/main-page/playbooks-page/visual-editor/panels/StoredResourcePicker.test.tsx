@@ -88,7 +88,6 @@ const renderPicker = (permissions: Permission[], draft = playbook) => {
             user: null,
             noAccess: false,
             isLoading: false,
-            isLoggingOut: false,
             isError: false,
             can: (permission) => permissions.includes(permission),
             logout: vi.fn(),

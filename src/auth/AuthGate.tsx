@@ -47,7 +47,7 @@ export function AuthStatus() {
 }
 
 export function NoAccess() {
-  const { logout, isLoggingOut } = useAuth();
+  const { logout } = useAuth();
   return (
     <NotificationCard $variant={ThemeVariant.Warning}>
       <CardTitle>No access to SOARCA</CardTitle>
@@ -55,7 +55,7 @@ export function NoAccess() {
         You are signed in, but your account has no SOARCA role. Ask your
         administrator to assign one, then sign in again.
       </Text>
-      <Button onClick={logout} $loading={isLoggingOut}>
+      <Button onClick={logout}>
         Log out
         <ButtonIndicator $icon={IconLogout} />
       </Button>

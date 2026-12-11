@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { useEffect, useRef, type PropsWithChildren } from "react";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router";
 import { redirectToLogin } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
-import { beginSignOut, isSigningOut, resetSigningOut } from "@/auth/oidc";
+import { resetSigningOut } from "@/auth/oidc";
 import { loadSession } from "@/auth/session";
+import { PATHS } from "@/utils";
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const navigate = useNavigate();
   const session = useQuery({
     queryKey: ["auth", "session"],
     queryFn: loadSession,
@@ -19,10 +21,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        resetSigningOut();
-        setIsLoggingOut(false);
-      }
+      if (event.persisted) resetSigningOut();
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
@@ -52,23 +51,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         user,
         noAccess: data?.noAccess ?? false,
         isLoading: session.isLoading,
-        isLoggingOut,
         // Only the initial check blocks; a failed background refetch keeps the cached user.
         isError: session.isLoadingError,
         can: (permission) => !!user && user.permissions.includes(permission),
-        logout: () => {
-          if (isSigningOut()) return;
-          setIsLoggingOut(true);
-          void beginSignOut().then(
-            (url) => window.location.assign(url),
-            () => {
-              setIsLoggingOut(false);
-              toast.error("Could not sign you out. Please try again.", {
-                id: "sign-out",
-              });
-            },
-          );
-        },
+        // Navigation lets the router check for unsaved changes.
+        logout: () => navigate(PATHS.LOGOUT, { state: { signOut: true } }),
         retry: () => void session.refetch(),
       }}
     >
