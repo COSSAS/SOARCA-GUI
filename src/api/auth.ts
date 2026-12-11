@@ -20,13 +20,15 @@ export async function getPrincipal(): Promise<PrincipalResult> {
   }
 }
 
-// Same-origin app path only, so sign-in can't redirect anywhere else.
+// URL parsing resolves dot segments. Reject paths that resolve to another host
+// or to a protected route. Route checks are case-insensitive.
 export function safeReturnPath(value: string | null): string {
   try {
     const url = new URL(value ?? "/", location.origin);
     if (
       url.origin !== location.origin ||
-      /^\/(api|login)(\/|$)/.test(url.pathname)
+      url.pathname.startsWith("//") ||
+      /^\/(api|login|logout)(\/|$)/i.test(url.pathname)
     ) {
       return "/";
     }

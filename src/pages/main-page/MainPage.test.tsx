@@ -70,7 +70,6 @@ it("keeps the account menu and settings theme controls in sync", () => {
               },
               noAccess: false,
               isLoading: false,
-              isLoggingOut: false,
               isError: false,
               can: () => false,
               logout,
@@ -145,7 +144,6 @@ it.each([
               },
               noAccess: false,
               isLoading: false,
-              isLoggingOut: false,
               isError: false,
               can: (permission) =>
                 playbookReader && permission === Permissions.PlaybookRead,

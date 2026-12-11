@@ -1,4 +1,9 @@
-import { UserManager, WebStorageStateStore } from "oidc-client-ts";
+import {
+  ErrorResponse,
+  UserManager,
+  WebStorageStateStore,
+} from "oidc-client-ts";
+import { parseProvider } from "@/auth/config";
 import { loginUrl } from "@/auth/login";
 import type { SignInProvider } from "@/types";
 import { PATHS } from "@/utils";
@@ -44,12 +49,20 @@ function ifSignedIn<T>(
   });
 }
 
-// Follows the stored provider, which a sign-in in another tab can change.
+// Read storage again so a sign-in in another tab can change providers. Drop
+// malformed data so the user can sign in again.
 function userManager() {
   const stored = localStorage.getItem(providerKey);
   if (!stored) return undefined;
   if (current?.stored !== stored) {
-    const provider: SignInProvider = JSON.parse(stored);
+    let provider: SignInProvider;
+    try {
+      provider = parseProvider(JSON.parse(stored));
+    } catch {
+      localStorage.removeItem(providerKey);
+      current = undefined;
+      return undefined;
+    }
     const manager = new UserManager({
       authority: provider.issuer,
       client_id: provider.client_id,
@@ -74,6 +87,8 @@ function userManager() {
 export async function signIn(provider: SignInProvider, returnTo: string) {
   sessionStorage.setItem(returnToKey, returnTo);
   const manager = await withSignInLock(async () => {
+    // Clear tokens from the previous provider before saving the new one.
+    await userManager()?.removeUser();
     localStorage.setItem(providerKey, JSON.stringify(provider));
     return userManager()!;
   });
@@ -105,6 +120,12 @@ export function clearSignIn(): Promise<void> {
   return ifSignedIn(forget, undefined);
 }
 
+// The browser follows this URL for logout. Allow HTTP only for HTTP issuers.
+function isSafeEndSession(url: URL, authority: string) {
+  if (url.protocol === "https:") return true;
+  return url.protocol === "http:" && new URL(authority).protocol === "http:";
+}
+
 // Forgets the tokens in this browser, then resolves to the page that ends the
 // session at the provider and returns to the login page. Without an
 // end-session endpoint that is the login page itself. Rejects only when the
@@ -121,14 +142,17 @@ export async function signOut(): Promise<string> {
   }, undefined);
   if (!signedOut) return PATHS.LOGIN;
   const { manager, idToken, loginHint } = signedOut;
-  let endpoint: string | undefined;
+  let url: URL;
   try {
-    endpoint = await manager.metadataService.getEndSessionEndpoint();
+    const endpoint = await manager.metadataService.getEndSessionEndpoint();
+    if (!endpoint) return PATHS.LOGIN;
+    url = new URL(endpoint);
+    if (!isSafeEndSession(url, manager.settings.authority)) {
+      throw new Error("Unsafe end-session endpoint");
+    }
   } catch {
     return loginUrl({ error: "provider_sign_out_failed" });
   }
-  if (!endpoint) return PATHS.LOGIN;
-  const url = new URL(endpoint);
   url.searchParams.set("client_id", manager.settings.client_id);
   url.searchParams.set(
     "post_logout_redirect_uri",
@@ -151,14 +175,23 @@ export function getProfile(): Promise<{ name?: string; email?: string }> {
   }, {});
 }
 
-// Renews with the refresh token shortly before expiry. Without one the API
-// answers 401 and the user signs in again.
+// Keep a still-valid token if renewal fails. Clear it on invalid_grant so the
+// app stops retrying a refresh token the provider rejected.
 export function getAccessToken(): Promise<string | undefined> {
   return ifSignedIn(async (manager) => {
     const user = await manager.getUser();
     if (!user) return undefined;
     if ((user.expires_in ?? Infinity) > 30) return user.access_token;
-    if (!user.refresh_token) return undefined;
-    return (await manager.signinSilent().catch(() => null))?.access_token;
+    const stillValid = user.expired ? undefined : user.access_token;
+    if (!user.refresh_token) return stillValid;
+    try {
+      return (await manager.signinSilent())?.access_token ?? stillValid;
+    } catch (error) {
+      if (error instanceof ErrorResponse && error.error === "invalid_grant") {
+        await forget(manager);
+        return undefined;
+      }
+      return stillValid;
+    }
   }, undefined);
 }

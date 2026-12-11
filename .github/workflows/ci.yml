@@ -5,6 +5,9 @@ on:
     branches: [master, development]
   workflow_dispatch: {} # Allow manual triggering
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Linter
@@ -17,16 +20,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-
-      - name: Cache node modules
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -48,16 +42,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-
-      - name: Cache node modules
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -75,15 +60,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
       - name: Get version
         run: |
-          export VERSION=$(git describe --tags --dirty)
           echo "describe_version=$(git describe --tags --dirty)" >> "$GITHUB_ENV"
 
       - name: Build image (no push)
@@ -96,4 +77,3 @@ jobs:
           tags: cossas/soarca-gui:pr-${{ env.describe_version }}
           build-args: |
             VITE_APP_VERSION=${{ env.describe_version }}
-          builder: default

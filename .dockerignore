@@ -6,4 +6,9 @@ Dockerfile.dev
 .dockerignore
 .gitignore
 .env
-.env.example
+.env.*
+.git
+.github
+certs
+config/auth-config.json
+*.tsbuildinfo
