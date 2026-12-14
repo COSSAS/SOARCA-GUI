@@ -16,7 +16,7 @@ import {
 } from "./edits";
 import { getPorts, playbookToGraph } from "./graph";
 import { autoLayout, countCrossings, getPositions } from "./layout";
-import { getAllLinks } from "./rules";
+import { getAllLinks, getBlockedConnections } from "./rules";
 import { cacao20 } from "./specs/cacao-2.0";
 
 const mockPlaybooks = import.meta.glob<Playbook>("/mock-playbooks/*.json", {
@@ -158,6 +158,21 @@ describe("getPorts", () => {
     ]);
     expect(labels(true)).toEqual(["one", "default"]);
   });
+
+  it("keeps conflicting ports that are linked, so they can be disconnected", () => {
+    const step = {
+      type: "action",
+      on_completion: "end--1",
+      on_success: "end--2",
+    } as Playbook["workflow"][string];
+    const ports = getPorts({
+      step,
+      definition: cacao20.stepTypes.action,
+      blocked: getBlockedConnections(step, cacao20),
+      readOnly: false,
+    });
+    expect(ports.map((port) => port.label)).toEqual(["next", "success"]);
+  });
 });
 
 describe("removeSteps", () => {
@@ -174,6 +189,16 @@ describe("removeSteps", () => {
 
   it("clears workflow_start when the start step is removed", () => {
     expect(removeSteps(branching, ["start--1"]).workflow_start).toBe("");
+  });
+
+  it("clears workflow_exception only when its step is removed", () => {
+    const playbook = { ...branching, workflow_exception: "end--2" };
+    expect(removeSteps(playbook, ["action--1"]).workflow_exception).toBe(
+      "end--2",
+    );
+    expect(removeSteps(playbook, ["end--2"])).not.toHaveProperty(
+      "workflow_exception",
+    );
   });
 
   it("removes a group and all links to its members in one edit", () => {

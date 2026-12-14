@@ -222,6 +222,9 @@ export const getFieldIssues = (
     return issue(`${field.label} is required`);
 
   if (typeof fieldValue === "number") {
+    // CACAO number fields are integers, and SOARCA cannot read 1.5 into them.
+    if (field.kind === "number" && !Number.isInteger(fieldValue))
+      return issue(`${field.label} must be a whole number`);
     if (field.min !== undefined && fieldValue < field.min)
       return issue(`${field.label} must be at least ${field.min}`);
     if (field.max !== undefined && fieldValue > field.max)
@@ -319,7 +322,7 @@ const getStepIssues = (
   const conditionIssues: Issue[] =
     condition &&
     step.condition &&
-    !fieldIssues.length &&
+    !fieldIssues.some((issue) => issue.field === "condition") &&
     !isConditionSupported(step.condition)
       ? [
           {
@@ -331,6 +334,21 @@ const getStepIssues = (
         ]
       : [];
   const mappedWrites = getMappedStepIssues(step, mappedVariables);
+  const isSet = (kind: ConnectionKind) => countLinks(step, kind) > 0;
+  const conflict = (
+    Object.entries(spec.conflicts) as [ConnectionKind, ConnectionKind[]][]
+  ).find(([kind, blocks]) => isSet(kind) && blocks.some(isSet));
+  // SOARCA accepts this and follows only one of the connections, so it warns.
+  const conflictIssues: Issue[] = conflict
+    ? [
+        {
+          message: `${[conflict[0], ...conflict[1].filter(isSet)]
+            .map((kind) => `"${CONNECTION_LABELS[kind]}"`)
+            .join(" and ")} cannot be used together. Remove one.`,
+          blocking: false,
+        },
+      ]
+    : [];
 
   return [
     ...(isStepTypeSupported(step.type)
@@ -344,6 +362,7 @@ const getStepIssues = (
     ...fieldIssues,
     ...conditionIssues,
     ...mappedWrites,
+    ...conflictIssues,
     ...getLinkIssues(stepId, step, definition),
     ...(inLoop
       ? [

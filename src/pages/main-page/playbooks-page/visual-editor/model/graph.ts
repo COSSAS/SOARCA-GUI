@@ -98,7 +98,9 @@ export const getPorts = ({
 >): Port[] =>
   (definition?.connections ?? [])
     .flatMap((kind): Port[] => {
-      if (blocked.includes(kind)) return [];
+      // A blocked connection that is already set, e.g. from an imported
+      // playbook, stays visible so its edge can be removed.
+      if (blocked.includes(kind) && countLinks(step, kind) === 0) return [];
       if (kind === "cases") {
         const cases = Object.keys(step.cases ?? {}).map((key) => ({
           handleId: toHandleId(kind, key),

@@ -30,11 +30,16 @@ const CONDITION_OPERATORS = ["=", "!=", ">", "<", "<=", ">=", "IN"];
 
 /**
  * SOARCA splits a condition on single spaces and needs exactly
- * `left operator right`, e.g. `__status__:value = done`.
+ * `left operator right`, e.g. `__status__:value = done`. The left side names
+ * the variable, so it cannot be empty. An empty right side compares to "".
  */
 export const isConditionSupported = (condition: string) => {
   const parts = condition.split(" ");
-  return parts.length === 3 && CONDITION_OPERATORS.includes(parts[1]);
+  return (
+    parts.length === 3 &&
+    parts[0] !== "" &&
+    CONDITION_OPERATORS.includes(parts[1])
+  );
 };
 
 export const CONDITION_HINT = `Write it as "left operator right", e.g. "__status__:value = done". Operators: ${CONDITION_OPERATORS.join(" ")}`;

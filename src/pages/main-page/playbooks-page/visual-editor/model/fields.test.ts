@@ -59,6 +59,23 @@ describe("JSON box of a step", () => {
       step_extensions: { [LAYOUT_EXTENSION_ID]: layout },
     });
   });
+
+  it("ignores form and connection keys typed in the JSON and a non-object step_extensions", () => {
+    expect(
+      setExtraStepFields(step, owned, {
+        next_steps: 5,
+        on_true: "end--2",
+        step_extensions: "oops",
+        x_vendor: true,
+      }),
+    ).toEqual({
+      type: "action",
+      name: "Scan",
+      on_completion: "end--1",
+      x_vendor: true,
+      step_extensions: { [LAYOUT_EXTENSION_ID]: layout },
+    });
+  });
 });
 
 describe("JSON box of the playbook", () => {
