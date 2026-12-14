@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import styled from "styled-components";
 
 import {
   createVariable,
@@ -12,6 +11,7 @@ import { storeQueries } from "@/api/storeQueries";
 import { VARIABLE_TYPES } from "@/cacaoResources";
 import {
   Button,
+  FieldError,
   FormGroup,
   FormLabel,
   Input,
@@ -26,11 +26,6 @@ import {
 import type { StoredVariable } from "@/types";
 
 import { NAME_PATTERN } from "./utils";
-
-const FieldError = styled.span`
-  font: ${({ theme }) => theme.typography.small.font};
-  color: ${({ theme }) => theme.colors.error.text};
-`;
 
 interface VariableFormModalProps {
   /** The variable to edit. Leave out to create one. */

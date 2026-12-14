@@ -69,5 +69,20 @@ describe("validateVariableValue", () => {
     expect(validateVariableValue("ipv6-addr", "not-an-ip")).toBeTruthy();
     expect(validateVariableValue("ipv6-addr", "192.168.1.1")).toBeTruthy();
     expect(validateVariableValue("ipv6-addr", "fe80::1/129")).toBeTruthy();
+    expect(validateVariableValue("ipv6-addr", "1:::2")).toBeTruthy();
+    expect(
+      validateVariableValue("ipv6-addr", "1:2:3:4:5:6:7:8:9"),
+    ).toBeTruthy();
+    expect(
+      validateVariableValue("ipv6-addr", "::ffff:10.0.0.1"),
+    ).toBeUndefined();
+  });
+
+  it("requires whole bytes in hex strings and one separator in MAC addresses", () => {
+    expect(validateVariableValue("hexstring", "abc")).toBeTruthy();
+    expect(
+      validateVariableValue("mac-addr", "00-1A-2B-3C-4D-5E"),
+    ).toBeUndefined();
+    expect(validateVariableValue("mac-addr", "00:1A-2B:3C-4D:5E")).toBeTruthy();
   });
 });

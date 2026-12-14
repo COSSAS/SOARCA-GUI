@@ -15,15 +15,15 @@ interface VariableInputProps {
   onChange: (key: string, value: string) => void;
 }
 
+// Text inputs with a numeric keyboard. A number input reports text it can't
+// parse as "", so validation would never see the bad value.
 type TextFormat = {
-  inputType?: "number";
-  step?: string;
+  inputMode?: "numeric" | "decimal";
   placeholder: string;
 };
 
 const INTEGER_FORMAT: TextFormat = {
-  inputType: "number",
-  step: "1",
+  inputMode: "numeric",
   placeholder: "Enter integer value",
 };
 
@@ -31,8 +31,7 @@ const TEXT_FORMATS: Record<string, TextFormat> = {
   integer: INTEGER_FORMAT,
   long: INTEGER_FORMAT,
   float: {
-    inputType: "number",
-    step: "any",
+    inputMode: "decimal",
     placeholder: "Enter float value",
   },
   hexstring: {
@@ -75,8 +74,8 @@ const FORMAT_CHECKS: Record<string, { pattern: RegExp; message: string }> = {
   integer: { pattern: /^-?\d+$/, message: "Enter a whole number." },
   long: { pattern: /^-?\d+$/, message: "Enter a whole number." },
   hexstring: {
-    pattern: /^[0-9a-fA-F]+$/,
-    message: "Use hexadecimal digits only (0-9, a-f).",
+    pattern: /^(?:[0-9a-fA-F]{2})+$/,
+    message: "Use pairs of hexadecimal digits (0-9, a-f).",
   },
   "ipv4-addr": {
     pattern:
@@ -88,7 +87,7 @@ const FORMAT_CHECKS: Record<string, { pattern: RegExp; message: string }> = {
     message: "Enter a valid IPv6 address (e.g. 2001:db8::1).",
   },
   "mac-addr": {
-    pattern: /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/,
+    pattern: /^[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}$/,
     message: "Enter a valid MAC address (e.g. 00:1A:2B:3C:4D:5E).",
   },
   uuid: {
@@ -133,8 +132,22 @@ export function validateVariableValue(
     }
   }
   const check = FORMAT_CHECKS[type];
-  return check && !check.pattern.test(value) ? check.message : undefined;
+  if (check && !check.pattern.test(value)) return check.message;
+  if (type === "ipv6-addr" && !isIpv6Address(value.split("/")[0]))
+    return FORMAT_CHECKS[type].message;
+  return undefined;
 }
+
+// The pattern only limits the characters. The URL parser checks the group
+// count and where "::" may appear.
+const isIpv6Address = (address: string) => {
+  try {
+    new URL(`http://[${address}]`);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** Input for a CACAO variable value. The control and its checks depend on the variable type. */
 export const VariableInput: React.FC<VariableInputProps> = ({
@@ -191,8 +204,8 @@ export const VariableInput: React.FC<VariableInputProps> = ({
           id={id}
           $size={$size}
           $hasError={invalid}
-          type={format.inputType ?? "text"}
-          step={format.step}
+          type="text"
+          inputMode={format.inputMode}
           value={value}
           onChange={(e) => change(e.target.value)}
           disabled={disabled}
