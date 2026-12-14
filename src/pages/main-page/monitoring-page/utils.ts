@@ -35,9 +35,10 @@ const SOARCA_STEP_STATUS_MAP: Record<
 export function getStepStatusFromSoarcaStatus(
   stepStatus?: SoarcaStepExecutionStatus,
 ): StepExecutionStatus {
-  return stepStatus
-    ? SOARCA_STEP_STATUS_MAP[stepStatus]
-    : StepExecutionStatus.Failed;
+  return (
+    (stepStatus && SOARCA_STEP_STATUS_MAP[stepStatus]) ||
+    StepExecutionStatus.Failed
+  );
 }
 
 const SOARCA_PLAYBOOK_STATUS_MAP: Record<
@@ -52,9 +53,10 @@ const SOARCA_PLAYBOOK_STATUS_MAP: Record<
 export function getPlaybookStatusFromSoarcaStatus(
   playbookStatus?: SoarcaPlaybookExecutionStatus,
 ): PlaybookExecutionStatus {
-  return playbookStatus
-    ? SOARCA_PLAYBOOK_STATUS_MAP[playbookStatus]
-    : PlaybookExecutionStatus.Failed;
+  return (
+    (playbookStatus && SOARCA_PLAYBOOK_STATUS_MAP[playbookStatus]) ||
+    PlaybookExecutionStatus.Failed
+  );
 }
 
 const PLAYBOOK_STATUS_TO_BADGE_MAP: Record<
@@ -75,11 +77,11 @@ const PLAYBOOK_STATUS_TO_ICON_MAP: Record<PlaybookExecutionStatus, TablerIcon> =
 
 export const getBadgeVariantFromStatus = (
   status: PlaybookExecutionStatus,
-): ThemeVariant => PLAYBOOK_STATUS_TO_BADGE_MAP[status];
+): ThemeVariant => PLAYBOOK_STATUS_TO_BADGE_MAP[status] ?? ThemeVariant.Error;
 
 export const getIconFromStatus = (
   status: PlaybookExecutionStatus,
-): TablerIcon => PLAYBOOK_STATUS_TO_ICON_MAP[status];
+): TablerIcon => PLAYBOOK_STATUS_TO_ICON_MAP[status] ?? IconX;
 
 const STEP_STATUS_TO_BADGE_MAP: Record<StepExecutionStatus, ThemeVariant> = {
   [StepExecutionStatus.Executed]: ThemeVariant.Success,

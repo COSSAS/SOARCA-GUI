@@ -89,13 +89,20 @@ export const TimelineTabView: React.FC<TimelineViewProps> = ({
   onRefetch,
 }) => {
   const { can } = useAuth();
-  // We use this state to pass the right step to the manual action modal
-  // when the user clicks on the "User action required" card
-  const [selectedActionStep, setSelectedActionStep] =
-    useState<StepExecutionReport | null>(null);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+  // Read the step from the latest report. Once it stops waiting for an
+  // answer, for example because another operator answered it, the modal closes.
+  const selectedActionStep =
+    steps.find(
+      (step) =>
+        step.step_id === selectedStepId &&
+        step.automated_execution === false &&
+        getStepStatusFromSoarcaStatus(step.status) ===
+          StepExecutionStatus.Running,
+    ) ?? null;
 
   const resetSelectedActionStep = () => {
-    setSelectedActionStep(null);
+    setSelectedStepId(null);
   };
 
   const sortedSteps = sortByNumber(steps, dateExtractor);
@@ -121,12 +128,14 @@ export const TimelineTabView: React.FC<TimelineViewProps> = ({
             ? getUserResponses(step)
             : [];
 
-          // used to stagger the rows animation
+          // Stagger only the first rows, so a step added late in a long
+          // execution does not wait seconds before it appears.
+          const stepDelay = Math.min(stepIndex, 6) * 0.15;
           let rowIndex = 0;
 
           return (
             <React.Fragment key={step_id}>
-              <TimelineRow $delay={stepIndex * 0.15 + rowIndex++ * 0.15}>
+              <TimelineRow $delay={stepDelay + rowIndex++ * 0.15}>
                 <TimelineLeftCell>
                   <StepCard step={step} />
                 </TimelineLeftCell>
@@ -152,7 +161,7 @@ export const TimelineTabView: React.FC<TimelineViewProps> = ({
                 </TimelineRightCell>
               </TimelineRow>
               {isStepManualAndOngoing && (
-                <TimelineRow $delay={stepIndex * 0.15 + rowIndex++ * 0.15}>
+                <TimelineRow $delay={stepDelay + rowIndex++ * 0.15}>
                   <TimelineLeftCell>
                     <TimelineSpacer />
                   </TimelineLeftCell>
@@ -167,7 +176,7 @@ export const TimelineTabView: React.FC<TimelineViewProps> = ({
                     <TimelineItemWrapper $side="right">
                       {can(Permissions.PlaybookExecute) ? (
                         <UserPendingActionCard
-                          onClick={() => setSelectedActionStep(step)}
+                          onClick={() => setSelectedStepId(step_id)}
                         />
                       ) : (
                         <NotificationCard $variant={ThemeVariant.Warning}>
@@ -180,7 +189,7 @@ export const TimelineTabView: React.FC<TimelineViewProps> = ({
                 </TimelineRow>
               )}
               {shouldDisplayUserActionResponseCard && (
-                <TimelineRow $delay={stepIndex * 0.15 + rowIndex++ * 0.15}>
+                <TimelineRow $delay={stepDelay + rowIndex++ * 0.15}>
                   <TimelineLeftCell>
                     <TimelineSpacer />
                   </TimelineLeftCell>
@@ -278,7 +287,10 @@ const UserCompletedActionCard: React.FC<{
           ) : (
             <ResponseList>
               {userResponses.map((response, idx) => (
-                <ResponseItem key={idx}>
+                <ResponseItem
+                  key={idx}
+                  $failed={variant === ThemeVariant.Error}
+                >
                   <span>
                     {response.name}: {response.value || "no value"} (
                     {response.type || "unknown type"})

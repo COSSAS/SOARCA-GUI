@@ -45,6 +45,11 @@ export const VariableCellValue = styled.div`
   word-break: break-word;
 `;
 
+export const NoVariables = styled(VariableCellValue)`
+  color: ${({ theme }) => theme.colors.text.secondary};
+  text-align: center;
+`;
+
 export const Placeholder = styled.div`
   padding: ${({ theme }) => theme.spacing.lg};
   font: ${({ theme }) => theme.typography.body.font};

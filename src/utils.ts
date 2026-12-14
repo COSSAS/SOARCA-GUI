@@ -107,21 +107,26 @@ export function parseDate(value?: string): Date | undefined {
 }
 
 /**
- * Format a date string into a GB format date.
+ * Format a date string in the browser's language, the same order the date
+ * inputs use, which a page cannot change.
  * @param value - The date string to format
  * @param allowEmpty - Whether to allow empty values and return "-"
  * @returns A formatted date string or "-" if empty and allowed
  * @example
- * formatDateTime("2023-01-01T12:00:00Z"); // "01/01/2023, 12:00:00"
+ * formatDateTime("2023-01-01T12:00:00Z"); // "01/01/2023, 12:00:00" in en-GB
  * formatDateTime("", true); // "-"
  */
 export function formatDateTime(value?: string, allowEmpty = false): string {
   if (allowEmpty && !value) return "-";
   const d = parseDate(value);
   if (!d) return value || "—";
-  return d.toLocaleString("en-GB", {
-    dateStyle: "short",
-    timeStyle: "medium",
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
 }
 
@@ -157,8 +162,8 @@ export function computeDurationMs(
  * formatDuration(3661000); // "1h 1m 1s"
  */
 export function formatDuration(durationMs?: number): string {
-  if (durationMs === undefined) return "—";
-  if (durationMs < 10_000) return `${(durationMs / 1000).toFixed(3)}s`;
+  if (durationMs === undefined || !(durationMs >= 0)) return "—";
+  if (durationMs < 59_999.5) return `${(durationMs / 1000).toFixed(3)}s`;
   const totalSec = Math.round(durationMs / 1000);
 
   // include hours when duration is at least one hour

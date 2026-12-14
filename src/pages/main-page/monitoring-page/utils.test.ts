@@ -69,6 +69,18 @@ describe("Utility functions used in monitoring page", () => {
     ).toBe(ThemeVariant.Error);
   });
 
+  test("treats statuses this GUI does not know as failed", () => {
+    expect(getStepStatusFromSoarcaStatus("paused" as never)).toBe(
+      StepExecutionStatus.Failed,
+    );
+    expect(getPlaybookStatusFromSoarcaStatus("paused" as never)).toBe(
+      PlaybookExecutionStatus.Failed,
+    );
+    const unknown = "paused" as unknown as PlaybookExecutionStatus;
+    expect(getBadgeVariantFromStatus(unknown)).toBe(ThemeVariant.Error);
+    expect(getIconFromStatus(unknown)).toBe(IconX);
+  });
+
   test("getUserCompletedActionCardProperties returns expected variants/messages", () => {
     const someResponses = [{ name: "a", value: "1", type: "string" }];
 
