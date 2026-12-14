@@ -247,6 +247,7 @@ export const OtherFields = <T extends object>({
       label="JSON"
       path="advanced"
       value={getExtra(value, owned)}
+      reserved={owned}
       onChange={(extra) =>
         onChange((current) => setExtra(current, owned, extra))
       }
