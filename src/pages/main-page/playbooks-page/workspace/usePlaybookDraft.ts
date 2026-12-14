@@ -12,7 +12,10 @@ import { setPositions } from "../visual-editor/model/coordinates";
 import type { EditPlaybook } from "../visual-editor/model/editor";
 import { getPositions } from "../visual-editor/model/layout";
 import type { CacaoSpec } from "../visual-editor/model/specs";
-import type { JsonDraft } from "../visual-editor/panels/jsonDrafts";
+import {
+  getInvalidDrafts,
+  type JsonDraft,
+} from "../visual-editor/panels/jsonDrafts";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import type { MappingDraft } from "./useSavePlaybook";
 import type { Bindings, WorkspaceChange } from "./workspaceContext";
@@ -85,9 +88,8 @@ export const usePlaybookDraft = (
   const mappingChanged =
     !!draft?.bindings &&
     !sameMappingSources(draft.bindings, draft.mappingBase?.sources ?? {});
-  const hasInvalidJson = Object.values(jsonDrafts).some(
-    (entry) => !!entry.error,
-  );
+  const hasInvalidJson =
+    getInvalidDrafts(jsonDrafts, draft?.playbook ?? base).length > 0;
   const dirty =
     !!draft &&
     (draft.playbook !== draft.original || mappingChanged || hasInvalidJson);
@@ -123,8 +125,10 @@ export const usePlaybookDraft = (
     return {
       variables,
       version: draft?.mappingBase?.version ?? mapping.version,
+      // A failed refetch blocks new mapping edits but must not drop the ones
+      // already made, so this only checks the permission.
       changed:
-        mapping.canEdit &&
+        canWrite &&
         !sameMappingSources(
           variables,
           draft?.mappingBase?.sources ?? mapping.saved,
