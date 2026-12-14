@@ -27,21 +27,15 @@ const segment = (value: string) => encodeURIComponent(value);
 const deleteStoredResource = (url: string, conflictMessage: string) =>
   deleteToApi(url).catch((error: unknown) => {
     if (!(error instanceof ApiError) || error.status !== 409) throw error;
-    const body = error.responseBody;
-    const details =
-      body !== null &&
-      typeof body === "object" &&
-      "message" in body &&
-      typeof body.message === "string"
-        ? body.message.trim()
-        : "";
+    const details = error.backendMessage;
     throw new ApiError(
       error.status,
       {
         ...error.details,
         message: details ? `${conflictMessage} ${details}` : conflictMessage,
       },
-      body,
+      error.responseBody,
+      details,
     );
   });
 

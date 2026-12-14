@@ -11,6 +11,15 @@ const statusMessages: Partial<Record<number, string>> = {
   404: "This item isn't available.",
 };
 
+// SOARCA explains what to fix for these statuses, for example a version
+// conflict or an invalid field. Server errors keep the generic message.
+const detailedStatuses = new Set([400, 409, 422]);
+
+// SOARCA sends 0001-01-01T00:00:00Z for a date that was never set, such as
+// the end of an execution that is still running.
+export const isUnsetDate = (value?: string) =>
+  !!value?.startsWith("0001-01-01");
+
 // A signed-out user gets 401 here, which is not an expired session.
 export const PRINCIPAL_URL = "/api/principal/permissions";
 
@@ -26,6 +35,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly details: ErrorResponse,
     public readonly responseBody?: unknown,
+    // Empty when the response had no usable message from SOARCA.
+    public readonly backendMessage = "",
   ) {
     super(details.message);
     this.name = "ApiError";
@@ -56,7 +67,9 @@ export async function requestFromApi<T>(
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers });
-  } catch {
+  } catch (error) {
+    // TanStack Query cancels superseded requests. That is not a lost connection.
+    if (init.signal?.aborted) throw error;
     throw new ApiError(0, {
       status: 0,
       "original-call": url,
@@ -83,16 +96,24 @@ export async function requestFromApi<T>(
   if (res.status === 401 && url !== PRINCIPAL_URL) {
     redirectToLogin("expired");
   }
-  const message = statusMessages[res.status] || genericErrorMessage;
+  // Proxies can answer with other JSON, so the message is checked, not assumed.
+  const bodyMessage = (body as { message?: unknown } | undefined)?.message;
+  const backendMessage =
+    typeof bodyMessage === "string" ? bodyMessage.trim() : "";
+  const message =
+    (detailedStatuses.has(res.status) && backendMessage) ||
+    statusMessages[res.status] ||
+    genericErrorMessage;
   throw new ApiError(
     res.status,
     { "original-call": url, status: res.status, message },
     body,
+    backendMessage,
   );
 }
 
-export function fetchFromApi<T>(url: string): Promise<T> {
-  return requestFromApi<T>(url);
+export function fetchFromApi<T>(url: string, signal?: AbortSignal): Promise<T> {
+  return requestFromApi<T>(url, { signal });
 }
 
 export const enum HttpMutationMethod {
@@ -117,8 +138,9 @@ export function deleteToApi(url: string): Promise<void> {
   return requestFromApi<void>(url, { method: "DELETE" }, false);
 }
 
-export const getErrorFromApiResponse = (error: unknown): ErrorResponse =>
-  error instanceof ApiError ? error.details : ({} as ErrorResponse);
+export const getErrorFromApiResponse = (
+  error: unknown,
+): Partial<ErrorResponse> => (error instanceof ApiError ? error.details : {});
 
 export const formatErrorForToast = (
   error: unknown,

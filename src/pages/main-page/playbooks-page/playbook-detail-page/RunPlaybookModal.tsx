@@ -249,11 +249,10 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
 };
 
 /** The resolve body SOARCA sends with a 422 when the playbook is not ready. */
-const rejection = (error: unknown) =>
-  error instanceof ApiError &&
-  error.status === 422 &&
-  typeof error.responseBody === "object" &&
-  error.responseBody !== null &&
-  "ready" in error.responseBody
-    ? (error.responseBody as PlaybookResolve)
+const rejection = (error: unknown) => {
+  if (!(error instanceof ApiError) || error.status !== 422) return undefined;
+  const body = error.responseBody as Partial<PlaybookResolve> | undefined;
+  return typeof body?.ready === "boolean"
+    ? (body as PlaybookResolve)
     : undefined;
+};

@@ -55,7 +55,7 @@ export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
   const query = useQuery({
     queryKey: ["report", executionId],
-    queryFn: () => getReportOfExecutionById(executionId!),
+    queryFn: ({ signal }) => getReportOfExecutionById(executionId!, signal),
     enabled: !!executionId,
     staleTime: 1000,
     retry: false,

@@ -309,7 +309,7 @@ describe("stored resource deletion", () => {
       updateVariableValue("alpha", 1, "new value"),
     ).rejects.toMatchObject({
       status: 409,
-      message: "The request couldn't be completed. Please try again.",
+      message: "Someone else changed 'alpha'.",
     });
   });
 });
