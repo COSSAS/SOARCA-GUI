@@ -6,6 +6,7 @@ import { Permissions } from "@/auth/permissions";
 import { ToasterSetup } from "./ToasterSetup";
 import { Spinner, ThemeSize } from "./components";
 import { LoginPage } from "./pages/LoginPage";
+import { LogoutPage } from "./pages/LogoutPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { MainPage, ScrollPage } from "./pages/main-page/MainPage";
@@ -51,6 +52,7 @@ function App() {
       <Routes>
         <Route path={PATHS.LOGIN} element={<LoginPage />} />
         <Route path={PATHS.LOGIN_CALLBACK} element={<LoginPage />} />
+        <Route path={PATHS.LOGOUT} element={<LogoutPage />} />
         <Route path={PATHS.NOT_FOUND} element={<NotFoundPage />} />
         <Route path={PATHS.BASE} element={<MainPage />}>
           <Route element={<AuthGate />}>

@@ -29,6 +29,7 @@ export const PATHS = {
   TARGETS: "/targets",
   LOGIN: "/login",
   LOGIN_CALLBACK: "/login/callback",
+  LOGOUT: "/logout",
   NOT_FOUND: "/are-you-lost",
 };
 

@@ -6,7 +6,6 @@ export interface AuthState {
   user: SessionUser | null | undefined;
   noAccess: boolean;
   isLoading: boolean;
-  isLoggingOut: boolean;
   isError: boolean;
   can: (permission: Permission) => boolean;
   logout: () => void;

@@ -71,6 +71,20 @@ describe("auth-config.json", () => {
     expect(provider.icon).toBe("lock");
   });
 
+  test.each([
+    ["on this machine", "http://localhost:9000/realms/soarca", {}],
+    ["on 127.0.0.1", "http://127.0.0.1:9000/realms/soarca", {}],
+    [
+      "when the administrator allows it",
+      "http://keycloak.internal/realms/soarca",
+      { allowInsecure: true },
+    ],
+  ])("accepts a plain HTTP issuer %s", async (_case, issuer, extra) => {
+    serve(200, JSON.stringify({ providers: [{ ...entra, issuer, ...extra }] }));
+    const [provider] = await loadAuthConfig();
+    expect(provider.issuer).toBe(issuer);
+  });
+
   test("reports a missing file", async () => {
     serve(404);
     await expect(loadAuthConfig()).rejects.toThrow(/not deployed/);
@@ -97,7 +111,19 @@ describe("auth-config.json", () => {
     [
       "an issuer that is not a URL",
       JSON.stringify({ providers: [{ ...entra, issuer: "login.test" }] }),
-      /issuer must be an http\(s\) URL/,
+      /issuer must be an https URL/,
+    ],
+    [
+      "a plain HTTP issuer on another host",
+      JSON.stringify({
+        providers: [{ ...entra, issuer: "http://login.example/realm" }],
+      }),
+      /issuer must be an https URL, or http with allowInsecure: true/,
+    ],
+    [
+      "allowInsecure that is not true or false",
+      JSON.stringify({ providers: [{ ...entra, allowInsecure: "yes" }] }),
+      /allowInsecure must be true or false/,
     ],
     [
       "the same id twice",

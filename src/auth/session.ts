@@ -23,6 +23,10 @@ export async function loadSession(): Promise<Session> {
   const anonymous = result.principal.provider === "anonymous";
   const user: SessionUser = {
     ...result.principal,
+    // A Go nil slice is encoded as null.
+    permissions: Array.isArray(result.principal.permissions)
+      ? result.principal.permissions
+      : [],
     anonymous,
     ...(anonymous ? {} : await getProfile()),
   };

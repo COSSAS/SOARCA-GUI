@@ -77,7 +77,6 @@ function renderModal(
             user: null,
             noAccess: false,
             isLoading: false,
-            isLoggingOut: false,
             isError: false,
             can: () => canReadMapping,
             logout: vi.fn(),

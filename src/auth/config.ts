@@ -4,15 +4,25 @@ import type { SignInProvider } from "@/types";
 const nonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
-function isHttpUrl(value: string) {
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+// OIDC Discovery requires an https issuer. Plain HTTP is accepted on this
+// machine, or when the administrator opts in for an internal provider.
+function isAllowedIssuer(value: string, allowInsecure: boolean) {
   try {
-    return /^https?:$/.test(new URL(value).protocol);
+    const url = new URL(value);
+    if (url.protocol === "https:") return true;
+    return (
+      url.protocol === "http:" &&
+      (allowInsecure || LOOPBACK_HOSTS.has(url.hostname))
+    );
   } catch {
     return false;
   }
 }
 
-function parseProvider(value: unknown, index: number): SignInProvider {
+// Also reads back the provider saved at sign-in, so both get the same checks.
+export function parseProvider(value: unknown, index = 0): SignInProvider {
   const where = `providers[${index}]`;
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${where} must be an object`);
@@ -24,11 +34,17 @@ function parseProvider(value: unknown, index: number): SignInProvider {
     client_id,
     scopes = [],
     icon = "lock",
+    allowInsecure = false,
   } = value as Record<string, unknown>;
   if (!nonEmptyString(id)) throw new Error(`${where}.id is required`);
   if (!nonEmptyString(label)) throw new Error(`${where}.label is required`);
-  if (typeof issuer !== "string" || !isHttpUrl(issuer)) {
-    throw new Error(`${where}.issuer must be an http(s) URL`);
+  if (typeof allowInsecure !== "boolean") {
+    throw new Error(`${where}.allowInsecure must be true or false`);
+  }
+  if (typeof issuer !== "string" || !isAllowedIssuer(issuer, allowInsecure)) {
+    throw new Error(
+      `${where}.issuer must be an https URL, or http with allowInsecure: true`,
+    );
   }
   if (!nonEmptyString(client_id)) {
     throw new Error(`${where}.client_id is required`);
@@ -48,6 +64,7 @@ function parseProvider(value: unknown, index: number): SignInProvider {
     client_id,
     scopes,
     icon,
+    ...(allowInsecure && { allowInsecure }),
   };
 }
 

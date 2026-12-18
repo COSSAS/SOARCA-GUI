@@ -81,7 +81,8 @@ export default defineConfig(({ mode }) => {
   );
 
   return {
-    plugins: [react(), sbom(), authConfig()],
+    // The SBOM is published with each release; the image does not serve it.
+    plugins: [react(), sbom({ includeWellKnown: false }), authConfig()],
     resolve: { tsconfigPaths: true },
     define: {
       __APP_VERSION__: JSON.stringify(getAppVersion()),

@@ -9,6 +9,8 @@ export interface SignInProvider {
   client_id: string;
   scopes: string[];
   icon: ProviderIcon;
+  /** Accepts a plain HTTP issuer outside this machine. */
+  allowInsecure?: true;
 }
 
 // GET /principal/permissions.

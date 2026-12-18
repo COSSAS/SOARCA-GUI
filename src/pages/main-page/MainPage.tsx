@@ -200,7 +200,6 @@ export const MainPage: React.FC = () => {
                   <Button
                     $variant={ThemeVariant.Error}
                     $fullWidth
-                    $loading={auth.isLoggingOut}
                     onClick={auth.logout}
                   >
                     Log out

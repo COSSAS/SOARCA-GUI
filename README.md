@@ -215,6 +215,9 @@ is involved. The GUI then asks SOARCA for the user's permissions through
 3. Copy `config/auth-config.example.json` to `config/auth-config.json` and fill
    in one entry per provider. `issuer` must be the same issuer SOARCA is
    configured with, trailing slash included. `scopes` is optional.
+   The issuer must use `https`. Plain `http` is accepted for `localhost`,
+   `127.0.0.1` and `[::1]`, or for any host when the entry sets
+   `"allowInsecure": true`, for example an internal test provider.
    For Entra, `scopes` must contain the SOARCA API scope, for example
    `api://<SOARCA API client ID>/access_as_user`.
 
@@ -384,8 +387,9 @@ flowchart TB
 - `NGINX_BACKEND_URL` - Backend API URL used by Nginx at runtime to proxy `/api/*` requests. This is only relevant when running in Docker Container Mode.
 - `NGINX_SERVER_PORT` - Port where Nginx listens inside the container. This is only relevant when running in Docker Container Mode.
 - `NGINX_CERT_FILE` - TLS certificate path inside the container
-- `NGINX_CERT_KEY_FILE` - TLS certificate key path inside the container
+- `NGINX_CERT_KEY_FILE` - TLS certificate key path inside the container. Nginx runs as the unprivileged user `nginx` (uid 101), so this file must be readable by that user.
 - `NGINX_PROXY_SSL_VERIFY` - Controls verification of the backend TLS certificate
+- `NGINX_HSTS` - `Strict-Transport-Security` header value, for example `max-age=31536000`. Empty by default, which sends no header. Set it only when the GUI host is always served over HTTPS, because browsers then refuse plain HTTP for that host until the max-age passes.
 - `SOARCA_CERTS_VOLUME` - External Docker volume containing the SOARCA TLS certificate and key
 - `SOARCA_GUI_VERSION` - Docker Hub image tag to run, defaulting to `latest`
 - `DOCKER_HOST_PORT` - The port of the host machine that is mapped to the `NGINX_SERVER_PORT` of the Nginx server running in the container. This is only relevant when running in Docker Container Mode.

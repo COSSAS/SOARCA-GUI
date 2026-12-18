@@ -13,6 +13,7 @@ import { triggerPlaybookById } from "@/api/trigger";
 import { ApiError, shouldRetryApiRequest } from "@/api/utils";
 import { clearSignIn, getAccessToken, getProfile, signOut } from "@/auth/oidc";
 import { loadSession } from "@/auth/session";
+import type { SignInProvider } from "@/types";
 
 const location = {
   origin: "https://soarca.test",
@@ -86,6 +87,12 @@ describe("signing in", () => {
     "/api/auth/me",
     "/login?return_to=/login",
     "/login/callback?code=abc",
+    "/LOGIN/CALLBACK?code=abc",
+    "/Api/auth/me",
+    "/logout",
+    "/.//evil.example/phish",
+    "/%2e//evil.example/phish",
+    "/a/..//evil.example/phish",
   ])("never returns to %s after sign-in", (value) => {
     expect(safeReturnPath(value)).toBe("/");
   });
@@ -129,6 +136,16 @@ describe("session check", () => {
     });
     const init: RequestInit = fetch.mock.calls[0][1];
     expect(new Headers(init.headers).get("Authorization")).toBeNull();
+  });
+
+  test("treats permissions SOARCA sends as null as no permissions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respond(200, { subject: "user", provider: "entra", permissions: null }),
+    );
+    await expect(loadSession()).resolves.toMatchObject({
+      user: { permissions: [] },
+    });
   });
 
   test("works over plain HTTP, where the browser has no navigator.locks", async () => {
@@ -324,11 +341,13 @@ describe("forbidden request", () => {
   });
 });
 
-const provider = {
+const provider: SignInProvider = {
   id: "entra",
+  label: "Entra",
   issuer: "https://login.test/tenant/v2.0",
   client_id: "gui",
   scopes: ["api://soarca/user_impersonation"],
+  icon: "microsoft",
 };
 const userKey = `oidc.user:${provider.issuer}:${provider.client_id}`;
 
@@ -359,6 +378,15 @@ describe("signed-in requests", () => {
   test("carry the access token", async () => {
     expect(await authorization()).toBe("Bearer token-123");
   });
+
+  test.each(["{not json", "null", '{"issuer":"https://login.test"}'])(
+    "drop an unreadable stored provider %s instead of failing",
+    async (stored) => {
+      storage.set("soarca.auth.provider", stored);
+      expect(await authorization()).toBeNull();
+      expect(storage.has("soarca.auth.provider")).toBe(false);
+    },
+  );
 
   test("stop carrying it after sign-out", async () => {
     vi.stubGlobal("fetch", serveDiscovery({}));
@@ -445,6 +473,24 @@ describe("sign-out", () => {
     expect(storage.size).toBe(0);
   });
 
+  test.each([
+    "javascript:alert(document.domain)",
+    "http://login.test/logout",
+    "not a url",
+  ])(
+    "does not navigate to an unsafe end-session endpoint %s",
+    async (endpoint) => {
+      vi.stubGlobal(
+        "fetch",
+        serveDiscovery({ end_session_endpoint: endpoint }),
+      );
+      await expect(freshSignOut()).resolves.toBe(
+        "/login?error=provider_sign_out_failed",
+      );
+      expect(storage.size).toBe(0);
+    },
+  );
+
   test("fails, keeping the user signed in, when the tokens cannot be cleared", async () => {
     vi.stubGlobal("navigator", {});
     await expect(freshSignOut()).rejects.toThrow();
@@ -520,7 +566,7 @@ describe("return path", () => {
     const { signIn, takeReturnPath } = await import("@/auth/oidc");
 
     // The redirect never resolves in a browser, because the page unloads.
-    void signIn({ ...provider, label: "Entra", icon: "microsoft" }, "/x?y#z");
+    void signIn(provider, "/x?y#z");
     await vi.waitFor(() => expect(location.assign).toHaveBeenCalled());
 
     const authorize = new URL(location.assign.mock.calls[0][0]);
@@ -529,6 +575,73 @@ describe("return path", () => {
     );
     expect(takeReturnPath()).toBe("/x?y#z");
     expect(takeReturnPath()).toBeNull();
+  });
+
+  test("signIn drops the tokens of an earlier sign-in", async () => {
+    signInWith({ access_token: "old-token", refresh_token: "old-refresh" });
+    vi.resetModules();
+    const { signIn } = await import("@/auth/oidc");
+
+    void signIn(provider, "/");
+    await vi.waitFor(() => expect(location.assign).toHaveBeenCalled());
+
+    expect(storage.has(userKey)).toBe(false);
+  });
+});
+
+describe("failed token refresh", () => {
+  const answerRefreshWith = (tokenResponse: () => Promise<Response>) => {
+    const tokenRequest = vi.fn(tokenResponse);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/.well-known/openid-configuration")
+          ? Response.json({
+              issuer: provider.issuer,
+              token_endpoint: `${provider.issuer}/token`,
+            })
+          : tokenRequest(),
+      ),
+    );
+    return tokenRequest;
+  };
+
+  beforeEach(() => {
+    vi.resetModules();
+    signInWith({
+      access_token: "token-1",
+      refresh_token: "refresh-1",
+      expires_at: Math.floor(Date.now() / 1000) + 10,
+    });
+  });
+
+  test("forgets a refresh token the provider rejected, and stops asking", async () => {
+    const tokenRequest = answerRefreshWith(async () =>
+      Response.json({ error: "invalid_grant" }, { status: 400 }),
+    );
+    const { getAccessToken } = await import("@/auth/oidc");
+
+    const tokens = await Promise.all(
+      Array.from({ length: 5 }, () => getAccessToken()),
+    );
+
+    expect(tokens).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(tokenRequest).toHaveBeenCalledTimes(1);
+    expect(storage.size).toBe(0);
+  });
+
+  test("keeps using the current token when the provider cannot be reached", async () => {
+    answerRefreshWith(() => Promise.reject(new TypeError("offline")));
+    const { getAccessToken } = await import("@/auth/oidc");
+
+    await expect(getAccessToken()).resolves.toBe("token-1");
+    expect(JSON.parse(storage.get(userKey)!).refresh_token).toBe("refresh-1");
   });
 });
 

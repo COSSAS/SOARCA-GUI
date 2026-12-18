@@ -48,7 +48,6 @@ it("keeps manual variables editable without loading or using stored mappings", (
           user: null,
           noAccess: false,
           isLoading: false,
-          isLoggingOut: false,
           isError: false,
           can: (permission) => Object.values(Permissions).includes(permission),
           logout: vi.fn(),
