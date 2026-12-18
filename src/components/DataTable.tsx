@@ -11,7 +11,7 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
 import styled from "styled-components";
 
 import { ScrollArea } from "./ScrollArea";
@@ -204,6 +204,23 @@ const Footer = styled.div`
   background: ${({ theme }) => theme.colors.dataTable.footerBg};
 `;
 
+function shouldActivateRow({
+  target,
+  currentTarget,
+}: MouseEvent<HTMLTableRowElement>) {
+  if (
+    target instanceof Element &&
+    target.closest('button, a, input, select, textarea, label, [role="button"]')
+  )
+    return false;
+  const selection = window.getSelection();
+  return (
+    !selection ||
+    selection.isCollapsed ||
+    !selection.getRangeAt(0).intersectsNode(currentTarget)
+  );
+}
+
 export interface DataTableProps<T> {
   data: T[];
   columns: ColumnDef<T>[];
@@ -311,7 +328,12 @@ export function DataTable<T>({
                 <tr
                   data-clickable={!!onRowClick}
                   tabIndex={onRowClick ? 0 : undefined}
-                  onClick={onRowClick && (() => onRowClick(row.original))}
+                  onClick={
+                    onRowClick &&
+                    ((event) => {
+                      if (shouldActivateRow(event)) onRowClick(row.original);
+                    })
+                  }
                   onKeyDown={
                     onRowClick &&
                     ((e) => {

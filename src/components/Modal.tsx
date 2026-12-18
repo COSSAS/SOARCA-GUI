@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useRef } from "react";
 import styled from "styled-components";
 
 import { IconX } from "@tabler/icons-react";
@@ -198,6 +198,7 @@ export const Modal: React.FC<ModalProps> & {
   "aria-describedby": ariaDescribedBy,
   ...rest
 }) => {
+  const pressedBackdrop = useRef(false);
   const openDialog = useCallback((dialog: HTMLDialogElement | null) => {
     if (!dialog) return;
     dialog.showModal();
@@ -216,8 +217,12 @@ export const Modal: React.FC<ModalProps> & {
         event.preventDefault();
         $onClose();
       }}
+      onPointerDownCapture={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) $onClose();
+        if (pressedBackdrop.current && event.target === event.currentTarget)
+          $onClose();
       }}
     >
       <Dialog

@@ -99,6 +99,18 @@ describe("usePlaybookActions", () => {
     expect(screen.getByText("Run the playbook 'Block IP' now?")).toBeTruthy();
   });
 
+  it("dismisses a backdrop click but not a drag from inside the dialog", () => {
+    renderActions();
+    fireEvent.click(screen.getByText("Open run"));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.pointerDown(screen.getByText("Run the playbook 'Block IP' now?"));
+    fireEvent.click(dialog);
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(dialog);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the delete confirmation open until the request finishes", async () => {
     let finish = () => {};
     vi.mocked(deletePlaybook).mockReturnValue(

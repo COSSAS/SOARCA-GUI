@@ -16,6 +16,7 @@ import {
   DataTable,
   HeaderActions,
   Icon,
+  Notice,
   QueryError,
   Spinner,
   TableInset,
@@ -114,6 +115,13 @@ export const MonitoringPage: React.FC = () => {
         rows={query.data !== undefined ? rows : undefined}
       />
       <TableInset>
+        {query.isRefetchError && (
+          <Notice
+            message="Could not refresh executions. The list below may be out of date."
+            onRetry={() => void query.refetch()}
+            retrying={query.isFetching}
+          />
+        )}
         {query.isLoading ? (
           <Spinner $size={ThemeSize.Medium} />
         ) : query.isLoadingError ? (
@@ -160,7 +168,7 @@ const PlaybooksExecutionsHeader: React.FC<PlaybooksExecutionsHeaderProps> = ({
 
   return (
     <TableToolbar>
-      <CardTitle>Playbooks executions</CardTitle>
+      <CardTitle>Playbook executions</CardTitle>
       {rows && (
         <HeaderActions>
           <Badge $variant={ThemeVariant.Success}>

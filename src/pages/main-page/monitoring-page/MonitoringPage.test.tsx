@@ -47,13 +47,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const renderPage = () =>
+const renderPage = (
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) =>
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <ThemeProvider theme={theme}>
         <MonitoringPage />
       </ThemeProvider>
@@ -96,6 +94,37 @@ describe("MonitoringPage", () => {
       await screen.findByText("It looks like nothing is happening..."),
     ).toBeTruthy();
     expect(screen.getByText(/Executed/)).toBeTruthy();
+  });
+
+  it("keeps the last rows visible on refresh failure until retry succeeds", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(["monitoring"], [report()]);
+    vi.mocked(getReporterState)
+      .mockRejectedValueOnce(new Error("Reporter unavailable"))
+      .mockResolvedValueOnce([report({ name: "Updated" })]);
+    renderPage(client);
+    expect(
+      await screen.findByText(/Could not refresh executions/),
+    ).toBeTruthy();
+    expect(screen.getByText("Block IP")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Updated")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("allows selecting text in a row without opening it", async () => {
+    vi.mocked(getReporterState).mockResolvedValue([report()]);
+    renderPage();
+    const cell = await screen.findByText("Block IP");
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(cell);
+    fireEvent.click(cell);
+    expect(navigate).not.toHaveBeenCalled();
+    selection.removeAllRanges();
+    fireEvent.click(cell);
+    expect(navigate).toHaveBeenCalledOnce();
   });
 
   it("handles invalid dates safely, flags manual actions, and URI-encodes execution ids", async () => {
