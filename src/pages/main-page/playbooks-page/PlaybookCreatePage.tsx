@@ -123,15 +123,12 @@ export const PlaybookCreatePage: React.FC = () => {
                 $inputId="playbook-file"
                 $required
                 $fileName={fileName}
-                $onChange={(content, filename) => {
-                  setFileName(filename || "");
+                $onChange={(content, filename, fileError) => {
+                  setFileName(filename);
                   setJsonContent(content);
-                  setError("");
-                  if (content.trim()) {
-                    const validation = validatePlaybookJson(content);
-                    if (!validation.valid)
-                      setError(validation.error || "Invalid JSON");
-                  }
+                  setError(
+                    fileError ?? validatePlaybookJson(content).error ?? "",
+                  );
                 }}
                 $onRemove={() => {
                   setFileName("");
