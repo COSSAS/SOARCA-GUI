@@ -16,7 +16,7 @@ import {
 } from "./edits";
 import { getPorts, playbookToGraph } from "./graph";
 import { autoLayout, countCrossings, getPositions } from "./layout";
-import { getAllLinks, getBlockedConnections } from "./rules";
+import { getAllIssues, getAllLinks, getBlockedConnections } from "./rules";
 import { cacao20 } from "./specs/cacao-2.0";
 
 const mockPlaybooks = import.meta.glob<Playbook>("/mock-playbooks/*.json", {
@@ -80,6 +80,7 @@ describe("graph round trip", () => {
       playbook,
       cacao20,
       getPositions(playbook, cacao20),
+      getAllIssues(playbook, cacao20),
     );
     expect(nodes).toHaveLength(Object.keys(playbook.workflow).length);
     expect(edges).toHaveLength(getAllLinks(playbook, cacao20).length);
@@ -92,7 +93,7 @@ describe("graph round trip", () => {
       "switch-condition--1": { x: 300, y: 0 },
       "parallel--1": { x: -300, y: 0 },
     };
-    const { edges } = playbookToGraph(branching, cacao20, positions);
+    const { edges } = playbookToGraph(branching, cacao20, positions, []);
     const into = edges.filter((edge) => edge.target === "action--1");
     expect(
       Object.fromEntries(
@@ -116,6 +117,7 @@ describe("graph round trip", () => {
           playbook,
           cacao20,
           getPositions(playbook, cacao20),
+          getAllIssues(playbook, cacao20),
         ).nodes.map((node) => [node.id, node.data]),
       );
     const before = toData(branching);

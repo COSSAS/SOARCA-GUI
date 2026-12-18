@@ -257,7 +257,7 @@ const WorkspaceContent: React.FC<Props & { baseSpec: CacaoSpec }> = ({
             <FlowCanvas
               playbook={playbook}
               spec={spec}
-              mappedVariables={mappedVariables}
+              issues={issues}
               editor={editing ? diagramEditor : undefined}
               selectedIds={selected}
               onSelect={state.select}
