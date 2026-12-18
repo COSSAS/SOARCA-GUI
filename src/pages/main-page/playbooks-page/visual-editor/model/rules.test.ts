@@ -159,6 +159,13 @@ describe("getAllIssues", () => {
       "action--1",
     ],
     [
+      "a delay of 1.5",
+      withSteps({
+        "action--1": { ...action, delay: 1.5, on_completion: "end--1" },
+      }),
+      "action--1",
+    ],
+    [
       "a priority above 100",
       { ...valid, priority: 101 } as Playbook,
       "playbook",
@@ -211,6 +218,41 @@ describe("getAllIssues", () => {
       "parallel--1",
     ]);
     expect(findSaveBlocker(issues, [])).toBeUndefined();
+  });
+
+  it("warns about next together with success without blocking, since SOARCA accepts it", () => {
+    const issues = getAllIssues(
+      withSteps({
+        "action--1": {
+          ...action,
+          on_completion: "end--1",
+          on_success: "end--1",
+        },
+      }),
+      cacao20,
+    );
+    expect(issues).toEqual([
+      {
+        ownerId: "action--1",
+        message: '"next" and "success" cannot be used together. Remove one.',
+        blocking: false,
+      },
+    ]);
+  });
+
+  it.each([
+    ["an empty left side", { condition: " = done" }],
+    ["another field issue", { condition: "a == b", delay: 0 }],
+  ])("shows the condition hint with %s", (_, patch) => {
+    const issues = getAllIssues(
+      withSteps({
+        "if--1": { type: "if-condition", on_true: "end--1", ...patch },
+      }),
+      cacao20,
+    );
+    expect(issues).toContainEqual(
+      expect.objectContaining({ ownerId: "if--1", field: "condition" }),
+    );
   });
 
   it("checks required fields inside each command", () => {

@@ -80,13 +80,14 @@ export const ResponseList = styled.div`
   margin-top: ${({ theme }) => theme.spacing.xs};
 `;
 
-export const ResponseItem = styled.div`
+export const ResponseItem = styled.div<{ $failed?: boolean }>`
   display: flex;
   gap: ${({ theme }) => theme.spacing.xs};
   align-items: center;
 
   font: ${({ theme }) => theme.typography.small.font};
-  color: ${({ theme }) => theme.colors.success.text};
+  color: ${({ theme, $failed }) =>
+    $failed ? theme.colors.error.text : theme.colors.success.text};
 `;
 
 export const TimelineHeader = styled.div`

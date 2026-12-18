@@ -25,6 +25,7 @@ import { STORED_RESOURCES_UNAVAILABLE_MESSAGE } from "@/auth/permissions";
 import { theme } from "@/theme";
 import type { MappingSource, Playbook } from "@/types";
 import { createEmptyPlaybook } from "../model/edits";
+import type { Issue } from "../model/rules";
 import { cacao20 } from "../model/specs/cacao-2.0";
 import { ExternalVariables } from "./ExternalVariables";
 import { PanelFormContext } from "./panelForm";
@@ -97,6 +98,7 @@ const renderEditor = (
     error: string;
     retry: () => void;
   }> = {},
+  issues: Issue[] = [],
 ) =>
   render(
     <QueryClientProvider
@@ -140,7 +142,7 @@ const renderEditor = (
                 playbook,
                 ownerId: "playbook",
                 tab: "variables",
-                issues: [],
+                issues,
                 readOnly: !editing,
                 jsonDrafts: {},
                 setJsonDraft: vi.fn(),
@@ -155,6 +157,25 @@ const renderEditor = (
   );
 
 describe("ExternalVariables", () => {
+  it("marks an external variable that has a blocking issue", () => {
+    const playbook = {
+      ...createEmptyPlaybook("cacao-2.0"),
+      playbook_variables: { __host__: { type: "string", external: true } },
+    };
+    renderEditor(playbook, {}, true, vi.fn(), true, {}, [
+      {
+        field: "playbook_variables.__host__.type",
+        message: "Type is required",
+        blocking: true,
+      },
+    ]);
+    expect(
+      screen
+        .getByRole("button", { name: "Edit external variable __host__" })
+        .getAttribute("data-invalid"),
+    ).toBe("true");
+  });
+
   it("disables stored sources but keeps manual variables editable in preview mode", () => {
     features.storedResources = false;
     const change = vi.fn();

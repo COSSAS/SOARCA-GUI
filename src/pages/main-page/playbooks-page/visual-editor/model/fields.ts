@@ -11,6 +11,9 @@ const omit = (value: object, keys: string[]): Fields =>
 const pick = (value: object, keys: string[]): Fields =>
   Object.fromEntries(Object.entries(value).filter(([k]) => keys.includes(k)));
 
+const isRecord = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** The form fields of a step: the common ones, then those of its type. */
 export const getStepFields = (
   spec: CacaoSpec,
@@ -51,11 +54,11 @@ export const setExtraStepFields = (
   owned: string[],
   extra: Fields,
 ): Step => {
-  const next = { ...extra, ...pick(step, owned) } as Step;
+  const next = setExtraFields(step, owned, extra);
   const layout = step.step_extensions?.[LAYOUT_EXTENSION_ID];
   if (layout) {
     next.step_extensions = {
-      ...(extra.step_extensions as Fields | undefined),
+      ...(isRecord(extra.step_extensions) ? extra.step_extensions : {}),
       [LAYOUT_EXTENSION_ID]: layout,
     };
   }
@@ -69,7 +72,7 @@ export const setExtraFields = <T extends object>(
   value: T,
   owned: string[],
   extra: Fields,
-): T => ({ ...extra, ...pick(value, owned) }) as T;
+): T => ({ ...omit(extra, owned), ...pick(value, owned) }) as T;
 
 /** Playbook keys edited by the form or the diagram. The rest is shown in the JSON box. */
 export const getOwnedPlaybookKeys = (spec: CacaoSpec): string[] => [

@@ -8,6 +8,7 @@ import { deletePlaybook } from "@/api/playbooks";
 import { storeQueries } from "@/api/storeQueries";
 import { triggerPlaybookById } from "@/api/trigger";
 import { formatErrorForToast } from "@/api/utils";
+import { STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import { getExternalVariables } from "@/cacaoResources";
 import { ConfirmDialog, ThemeVariant } from "@/components";
 import type { Execution, Playbook } from "@/types";
@@ -28,11 +29,15 @@ export const usePlaybookActions = (
   const [dialog, setDialog] = useState<"run" | "modal" | "delete" | null>(null);
 
   const playbookId = playbook?.id ?? "";
+  // Targets and authentication only need the modal to check their stored
+  // sources, which the GUI cannot do while stored resources are off.
   const needsRunModal =
     !!playbook &&
     (getExternalVariables(playbook).length > 0 ||
-      Object.keys(playbook.target_definitions ?? {}).length > 0 ||
-      Object.keys(playbook.authentication_info_definitions ?? {}).length > 0);
+      (STORED_RESOURCES_AVAILABLE &&
+        (Object.keys(playbook.target_definitions ?? {}).length > 0 ||
+          Object.keys(playbook.authentication_info_definitions ?? {}).length >
+            0)));
 
   const navigateToExecution = (data: Execution) => {
     navigate(
@@ -85,10 +90,9 @@ export const usePlaybookActions = (
         $confirmVariant={ThemeVariant.Success}
         $isPending={runMutation.isPending}
         $onCancel={() => setDialog(null)}
-        $onConfirm={() => {
-          setDialog(null);
-          runMutation.mutate();
-        }}
+        $onConfirm={() =>
+          runMutation.mutate(undefined, { onSettled: () => setDialog(null) })
+        }
       />
 
       {dialog === "modal" && (
@@ -110,10 +114,9 @@ export const usePlaybookActions = (
         $confirmVariant={ThemeVariant.Error}
         $isPending={deleteMutation.isPending}
         $onCancel={() => setDialog(null)}
-        $onConfirm={() => {
-          setDialog(null);
-          deleteMutation.mutate();
-        }}
+        $onConfirm={() =>
+          deleteMutation.mutate(undefined, { onSettled: () => setDialog(null) })
+        }
       />
     </>
   ) : null;

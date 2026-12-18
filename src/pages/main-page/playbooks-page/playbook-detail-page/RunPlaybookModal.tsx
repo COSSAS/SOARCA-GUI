@@ -10,6 +10,7 @@ import { Permissions, STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import { getExternalVariables, sourceLabel } from "@/cacaoResources";
 import {
   Button,
+  FieldError,
   Modal,
   Notice,
   QueryError,
@@ -18,6 +19,7 @@ import {
   STATUS_LABELS,
   Text,
   ThemeVariant,
+  validateVariableValue,
   VariableInput,
 } from "@/components";
 import type { Execution, Playbook, PlaybookResolve, Variables } from "@/types";
@@ -104,6 +106,26 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(externalVars.map(([key, v]) => [key, v.value ?? ""])),
   );
+  const errors = Object.fromEntries(
+    askedVars.map(([key, variable]) => [
+      key,
+      validateVariableValue(variable.type, values[key] ?? ""),
+    ]),
+  );
+  const invalid = Object.values(errors).some(Boolean);
+  // SOARCA replaces the playbook value with whatever the run sends. An empty
+  // number or boolean is never valid, so leaving it out keeps the default.
+  const runVariables = (): Variables =>
+    Object.fromEntries(
+      askedVars
+        .filter(
+          ([key, variable]) => variable.type === "string" || !!values[key],
+        )
+        .map(([key, variable]) => [
+          key,
+          { type: variable.type, value: values[key] ?? "" },
+        ]),
+    );
 
   const mutation = useMutation({
     mutationFn: (variables: Variables | undefined) =>
@@ -186,15 +208,20 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
                             `: ${STATUS_LABELS[source.status]}`}
                         </ReferenceStatusBadge>
                       ) : statusKnown ? (
-                        <VariableInput
-                          variableKey={key}
-                          type={variable.type}
-                          value={values[key] ?? ""}
-                          disabled={mutation.isPending}
-                          onChange={(name, value) =>
-                            setValues((prev) => ({ ...prev, [name]: value }))
-                          }
-                        />
+                        <>
+                          <VariableInput
+                            variableKey={key}
+                            type={variable.type}
+                            value={values[key] ?? ""}
+                            disabled={mutation.isPending}
+                            onChange={(name, value) =>
+                              setValues((prev) => ({ ...prev, [name]: value }))
+                            }
+                          />
+                          {errors[key] && (
+                            <FieldError>{errors[key]}</FieldError>
+                          )}
+                        </>
                       ) : (
                         <Text>Mapping status hidden</Text>
                       )}
@@ -227,17 +254,8 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
             </Button>
             <Button
               $variant={ThemeVariant.Success}
-              onClick={() =>
-                mutation.mutate(
-                  Object.fromEntries(
-                    askedVars.map(([key, variable]) => [
-                      key,
-                      { type: variable.type, value: values[key] ?? "" },
-                    ]),
-                  ),
-                )
-              }
-              disabled={blocked || !statusKnown}
+              onClick={() => mutation.mutate(runVariables())}
+              disabled={blocked || !statusKnown || invalid}
             >
               Run with variables
             </Button>
@@ -249,11 +267,10 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
 };
 
 /** The resolve body SOARCA sends with a 422 when the playbook is not ready. */
-const rejection = (error: unknown) =>
-  error instanceof ApiError &&
-  error.status === 422 &&
-  typeof error.responseBody === "object" &&
-  error.responseBody !== null &&
-  "ready" in error.responseBody
-    ? (error.responseBody as PlaybookResolve)
+const rejection = (error: unknown) => {
+  if (!(error instanceof ApiError) || error.status !== 422) return undefined;
+  const body = error.responseBody as Partial<PlaybookResolve> | undefined;
+  return typeof body?.ready === "boolean"
+    ? (body as PlaybookResolve)
     : undefined;
+};

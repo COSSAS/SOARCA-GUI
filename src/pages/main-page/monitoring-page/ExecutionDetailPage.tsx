@@ -22,6 +22,7 @@ import {
   FormLabel,
   Icon,
   Link,
+  Notice,
   QueryError,
   Spacer,
   Spinner,
@@ -55,12 +56,16 @@ export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
   const query = useQuery({
     queryKey: ["report", executionId],
-    queryFn: () => getReportOfExecutionById(executionId!),
+    queryFn: ({ signal }) => getReportOfExecutionById(executionId!, signal),
     enabled: !!executionId,
     staleTime: 1000,
     retry: false,
-    refetchInterval: ({ state: { data } }) =>
-      data?.status === SoarcaApiPlaybookExecutionStatus.ONGOING ? 1000 : false,
+    refetchInterval: ({ state: { data, error } }) =>
+      data?.status !== SoarcaApiPlaybookExecutionStatus.ONGOING
+        ? false
+        : error
+          ? 10000
+          : 1000,
   });
 
   const { data: report, refetch } = query;
@@ -81,79 +86,99 @@ export const ExecutionDetailPage: React.FC = () => {
     if (!report) return <Text>No report data found for this execution.</Text>;
 
     return (
-      <ResponsiveLayout>
-        <DetailsGrid>
-          <DetailsItem>
-            <FormLabel>Execution ID</FormLabel>
-            <Text>{report.execution_id}</Text>
-          </DetailsItem>
-          <DetailsItem>
-            <FormLabel>Status</FormLabel>
-            <Badge $variant={getBadgeVariantFromStatus(status)}>
-              <Icon $icon={getIconFromStatus(status)} $size={ThemeSize.Small} />
-              {status}
-            </Badge>
-          </DetailsItem>
-          <DetailsItem>
-            <FormLabel>Description</FormLabel>
-            <ExpandableText
-              $text={<DetailsValue>{report.description || "—"}</DetailsValue>}
-            />
-          </DetailsItem>
-          <DetailsItem>
-            <FormLabel>Status details</FormLabel>
-            <ExpandableText
-              $text={<DetailsValue>{report.status_text || "—"}</DetailsValue>}
-            />
-          </DetailsItem>
-          <DetailsItem>
-            <FormLabel>Started</FormLabel>
-            <Text>{formatDateTime(report.started)}</Text>
-          </DetailsItem>
-          <DetailsItem>
-            <FormLabel>Ended</FormLabel>
-            <Text>{formatDateTime(report.ended)}</Text>
-          </DetailsItem>
-        </DetailsGrid>
-        {steps.length === 0 ? (
-          <NoStepsMessage>
-            <Text>No steps found for this execution.</Text>
-          </NoStepsMessage>
-        ) : (
-          <TabsProvider $initialTab={TABS.timeline}>
-            <TabsSection>
-              <Tabs
-                $tabs={[
-                  {
-                    id: TABS.timeline,
-                    label: (
-                      <Spacer $direction="horizontal" $gap="xs" $align="center">
-                        <Icon $icon={IconTimeline} />
-                        Timeline
-                      </Spacer>
-                    ),
-                  },
-                  {
-                    id: TABS.detailed,
-                    label: (
-                      <Spacer $direction="horizontal" $gap="xs" $align="center">
-                        <Icon $icon={IconInfoCircle} />
-                        Details
-                      </Spacer>
-                    ),
-                  },
-                ]}
-              />
-              <TabContentRenderer
-                steps={steps}
-                playbookId={report.playbook_id}
-                executionId={report.execution_id}
-                onRefetch={refetch}
-              />
-            </TabsSection>
-          </TabsProvider>
+      <Spacer $direction="vertical" $gap="lg" $align="stretch">
+        {query.isRefetchError && (
+          <Notice
+            message="Could not refresh this report. The details below may be out of date."
+            onRetry={() => void refetch()}
+            retrying={query.isFetching}
+          />
         )}
-      </ResponsiveLayout>
+        <ResponsiveLayout>
+          <DetailsGrid>
+            <DetailsItem>
+              <FormLabel>Execution ID</FormLabel>
+              <Text>{report.execution_id}</Text>
+            </DetailsItem>
+            <DetailsItem>
+              <FormLabel>Status</FormLabel>
+              <Badge $variant={getBadgeVariantFromStatus(status)}>
+                <Icon
+                  $icon={getIconFromStatus(status)}
+                  $size={ThemeSize.Small}
+                />
+                {status}
+              </Badge>
+            </DetailsItem>
+            <DetailsItem>
+              <FormLabel>Description</FormLabel>
+              <ExpandableText
+                $text={<DetailsValue>{report.description || "—"}</DetailsValue>}
+              />
+            </DetailsItem>
+            <DetailsItem>
+              <FormLabel>Status details</FormLabel>
+              <ExpandableText
+                $text={<DetailsValue>{report.status_text || "—"}</DetailsValue>}
+              />
+            </DetailsItem>
+            <DetailsItem>
+              <FormLabel>Started</FormLabel>
+              <Text>{formatDateTime(report.started)}</Text>
+            </DetailsItem>
+            <DetailsItem>
+              <FormLabel>Ended</FormLabel>
+              <Text>{formatDateTime(report.ended)}</Text>
+            </DetailsItem>
+          </DetailsGrid>
+          {steps.length === 0 ? (
+            <NoStepsMessage>
+              <Text>No steps found for this execution.</Text>
+            </NoStepsMessage>
+          ) : (
+            <TabsProvider $initialTab={TABS.timeline}>
+              <TabsSection>
+                <Tabs
+                  $tabs={[
+                    {
+                      id: TABS.timeline,
+                      label: (
+                        <Spacer
+                          $direction="horizontal"
+                          $gap="xs"
+                          $align="center"
+                        >
+                          <Icon $icon={IconTimeline} />
+                          Timeline
+                        </Spacer>
+                      ),
+                    },
+                    {
+                      id: TABS.detailed,
+                      label: (
+                        <Spacer
+                          $direction="horizontal"
+                          $gap="xs"
+                          $align="center"
+                        >
+                          <Icon $icon={IconInfoCircle} />
+                          Details
+                        </Spacer>
+                      ),
+                    },
+                  ]}
+                />
+                <TabContentRenderer
+                  steps={steps}
+                  playbookId={report.playbook_id}
+                  executionId={report.execution_id}
+                  onRefetch={refetch}
+                />
+              </TabsSection>
+            </TabsProvider>
+          )}
+        </ResponsiveLayout>
+      </Spacer>
     );
   };
 

@@ -103,7 +103,7 @@ export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
   const query = useQuery({
     queryKey: ["monitoring"],
-    queryFn: getReporterState,
+    queryFn: ({ signal }) => getReporterState(signal),
     refetchInterval: (q) => (q.state.error ? 10000 : 1000),
   });
   const rows = (query.data ?? []).map(toRow);

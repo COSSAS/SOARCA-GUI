@@ -104,6 +104,11 @@ export const RequiredMark = () => (
   <RequiredText aria-hidden="true">Required</RequiredText>
 );
 
+export const FieldError = styled.span`
+  font: ${({ theme }) => theme.typography.small.font};
+  color: ${({ theme }) => theme.colors.error.text};
+`;
+
 /**
  * Form container wrapper that stacks form groups vertically with consistent spacing.
  * Provides a semantic form element with flexbox layout for predictable child alignment.

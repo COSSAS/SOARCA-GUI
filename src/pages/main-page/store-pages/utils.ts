@@ -38,7 +38,13 @@ export const shortIdentity = (identity: string) =>
   identity.replace(/^identity--/, "").slice(0, 8);
 
 export const formatStoreDate = (value: string) =>
-  parseDate(value)?.toLocaleDateString("en-GB") || value || "—";
+  parseDate(value)?.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }) ||
+  value ||
+  "—";
 
 export const matchesSearch = (search: string, ...fields: string[]) => {
   const needle = search.trim().toLowerCase();

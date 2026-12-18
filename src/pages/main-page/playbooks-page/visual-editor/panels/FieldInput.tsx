@@ -139,7 +139,9 @@ const AddressInput: React.FC<ControlProps> = ({
         onChange={(event) => {
           const extra = (address[type] ?? []).slice(1);
           const nextValue = event.target.value;
-          write(type, nextValue ? [nextValue, ...extra] : extra);
+          // An empty first entry keeps the next address out of the box while
+          // the user clears it to type a new one.
+          write(type, nextValue || extra.length ? [nextValue, ...extra] : []);
         }}
       />
     </AddressRow>

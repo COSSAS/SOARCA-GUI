@@ -163,12 +163,12 @@ export const EntryModal: React.FC<EntryModalProps> = ({
             {visibleFields.map((entryField) => {
               const rawValue = draft[entryField.key];
               const b64Key = B64_FALLBACKS[entryField.key];
+              const encoded = b64Key ? draft[b64Key] : undefined;
+              // SOARCA sends "command": "" next to command_b64.
               const displayValue =
-                readOnly &&
-                rawValue === undefined &&
-                b64Key &&
-                typeof draft[b64Key] === "string"
-                  ? (decodeBase64(draft[b64Key]) ?? rawValue)
+                (rawValue === undefined || rawValue === "") &&
+                typeof encoded === "string"
+                  ? (decodeBase64(encoded) ?? rawValue)
                   : rawValue;
               return (
                 <FieldInput
@@ -179,9 +179,13 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                   entryType={entryType}
                   required={isRequired(entryField, draft.type, draft)}
                   onChange={(next) =>
-                    setDraft((current) =>
-                      setField(current, entryField.key, next),
-                    )
+                    setDraft((current) => {
+                      const updated = setField(current, entryField.key, next);
+                      // CACAO allows only one of command and command_b64, so
+                      // the typed text replaces the encoded one.
+                      if (b64Key) delete updated[b64Key];
+                      return updated;
+                    })
                   }
                 />
               );
@@ -196,6 +200,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
                 }
                 path={otherFieldsPath}
                 value={otherFields}
+                reserved={ownedKeys}
                 onChange={(extra) =>
                   setDraft((current) =>
                     setExtraFields(current, ownedKeys, extra),

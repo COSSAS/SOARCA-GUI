@@ -192,11 +192,14 @@ export const removeSteps = (
       .filter(([id]) => !removed.has(id))
       .map(([id, step]) => [id, unlinkTargets(step, removed)]),
   );
-  return {
+  const next: Playbook = {
     ...playbook,
     workflow,
     workflow_start: removed.has(playbook.workflow_start)
       ? ""
       : playbook.workflow_start,
   };
+  if (next.workflow_exception && removed.has(next.workflow_exception))
+    delete next.workflow_exception;
+  return next;
 };

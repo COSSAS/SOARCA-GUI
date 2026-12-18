@@ -13,6 +13,8 @@ type JsonFieldsEditorProps = {
   path: string;
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
+  /** Keys that have their own input and so cannot be set here. */
+  reserved?: string[];
 };
 
 const parseObject = (text: string): Record<string, unknown> => {
@@ -43,6 +45,7 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   path,
   value,
   onChange,
+  reserved = [],
 }) => {
   const id = useId();
   const {
@@ -65,6 +68,12 @@ export const JsonFieldsEditor: React.FC<JsonFieldsEditorProps> = ({
   const handleChange = (next: string) => {
     try {
       const parsed = parseObject(next);
+      // Saving would drop these keys, so the text is kept until they are removed.
+      const taken = Object.keys(parsed).filter((key) => reserved.includes(key));
+      if (taken.length)
+        throw new Error(
+          `Set ${taken.map((key) => `"${key}"`).join(", ")} in the form, not here.`,
+        );
       setDraft(draftId, { ownerId, tab, text: next });
       onChange(parsed);
     } catch (err) {

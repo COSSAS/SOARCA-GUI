@@ -3,6 +3,8 @@ import {
   useMutation,
   UseMutationResult,
   useQuery,
+  useQueryClient,
+  UseQueryResult,
 } from "@tanstack/react-query";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
@@ -11,19 +13,24 @@ import { getStepManualData, postStepActionResult } from "@/api/manual";
 import { formatErrorForToast } from "@/api/utils";
 import {
   Button,
+  FieldError,
   Modal,
+  QueryError,
   Spinner,
   ThemeVariant,
+  validateVariableValue,
   VariableInput,
 } from "@/components";
 import {
   Execution,
+  InteractionCommandData,
   ManualOutArgsUpdatePayload,
   ManualResponseStatus,
   PlaybookExecutionReport,
   StepExecutionReport,
   Variables,
 } from "@/types";
+import { decodeBase64 } from "@/utils";
 import {
   CommandText,
   InfoIcon,
@@ -56,14 +63,6 @@ const enum ActionType {
   REJECT = "reject",
 }
 
-const decodeCommand = (commandB64: string): string => {
-  try {
-    return atob(commandB64);
-  } catch {
-    return commandB64;
-  }
-};
-
 export const ManualActionModal: React.FC<ManualActionModalProps> = ({
   activeStep,
   playbookId,
@@ -71,21 +70,39 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const queryClient = useQueryClient();
   const [variableValues, setVariableValues] = useState<Record<string, string>>(
     {},
   );
 
-  const { data: interactionData, isLoading: isLoadingOutArgs } = useQuery({
+  const manualQuery = useQuery({
     queryKey: ["manual", executionId, activeStep?.step_id],
     queryFn: () => getStepManualData(executionId!, activeStep!.step_id),
     enabled: !!activeStep && !!executionId,
   });
+  const outArgs = manualQuery.data?.out_args ?? {};
+  const valueOf = (key: string) =>
+    variableValues[key] ?? outArgs[key]?.value ?? "";
+  const errors = Object.fromEntries(
+    Object.entries(outArgs).map(([key, variable]) => [
+      key,
+      validateVariableValue(variable?.type || "string", valueOf(key)),
+    ]),
+  );
+  // Without the expected inputs the answer could miss values SOARCA needs.
+  const canAnswer = manualQuery.isSuccess;
+  const canConfirm =
+    canAnswer && Object.values(errors).every((error) => !error);
 
   const mutation = useMutation({
     mutationFn: (payload: ManualOutArgsUpdatePayload) =>
       postStepActionResult(payload),
     onSuccess: async () => {
       toast.success("Action submitted");
+      queryClient.removeQueries({
+        queryKey: ["manual", executionId, activeStep?.step_id],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["monitoring"] });
       if (onSuccess) {
         onSuccess();
       }
@@ -103,22 +120,26 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
   };
 
   const handleSubmit = (action: ActionType) => {
+    const confirm = action === ActionType.CONFIRM;
     if (!activeStep || !playbookId || !executionId) return;
+    if (!(confirm ? canConfirm : canAnswer)) return;
 
     const response_out_args: Variables = {};
-    const outArgs = interactionData?.out_args ?? {};
 
+    // SOARCA stores the returned values on a reject as well, so a reject
+    // returns the values it sent instead of what was typed.
     Object.entries(outArgs).forEach(([key, variable]) => {
       response_out_args[key] = {
         ...variable,
         name: variable?.name || key,
         type: variable?.type || "string",
-        value: variableValues[key] ?? variable?.value ?? "",
+        value: confirm ? valueOf(key) : (variable?.value ?? ""),
       };
     });
 
-    const responseStatus: ManualResponseStatus =
-      action === ActionType.CONFIRM ? "success" : "failure";
+    const responseStatus: ManualResponseStatus = confirm
+      ? "success"
+      : "failure";
 
     const payload: ManualOutArgsUpdatePayload = {
       execution_id: executionId,
@@ -148,10 +169,11 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
       <Modal.Body>
         <ModalContent
           activeStep={activeStep}
-          outArgs={interactionData?.out_args ?? {}}
-          isLoadingOutArgs={isLoadingOutArgs}
+          manualQuery={manualQuery}
+          outArgs={outArgs}
+          errors={errors}
           mutation={mutation}
-          variableValues={variableValues}
+          valueOf={valueOf}
           onValueChange={handleValueChange}
         />
       </Modal.Body>
@@ -169,7 +191,7 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
           $variant={ThemeVariant.Error}
           title="Reject the action and notify the playbook"
           onClick={() => handleSubmit(ActionType.REJECT)}
-          disabled={mutation.isPending || isLoadingOutArgs}
+          disabled={mutation.isPending || !canAnswer}
         >
           Reject
         </Button>
@@ -177,7 +199,7 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
           $variant={ThemeVariant.Success}
           title="Confirm the action and submit the variables, if requested"
           onClick={() => handleSubmit(ActionType.CONFIRM)}
-          disabled={mutation.isPending || isLoadingOutArgs}
+          disabled={mutation.isPending || !canConfirm}
         >
           Confirm
         </Button>
@@ -188,29 +210,31 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
 
 interface ModalContentProps {
   activeStep: StepExecutionReport | null;
+  manualQuery: UseQueryResult<InteractionCommandData>;
   outArgs: Variables;
-  isLoadingOutArgs: boolean;
+  errors: Record<string, string | undefined>;
   mutation: UseMutationResult<
     Execution,
     Error,
     ManualOutArgsUpdatePayload,
     unknown
   >;
-  variableValues: Record<string, string>;
+  valueOf: (key: string) => string;
   onValueChange: (key: string, value: string) => void;
 }
 
 const ModalContent: React.FC<ModalContentProps> = ({
   activeStep,
+  manualQuery,
   outArgs,
-  isLoadingOutArgs,
+  errors,
   mutation,
-  variableValues,
+  valueOf,
   onValueChange,
 }) => {
   const outArgEntries = Object.entries(outArgs);
   const commandTexts =
-    activeStep?.commands_b64?.map((cmd) => decodeCommand(cmd)) || [];
+    activeStep?.commands_b64?.map((cmd) => decodeBase64(cmd) ?? cmd) || [];
 
   return (
     <>
@@ -230,7 +254,14 @@ const ModalContent: React.FC<ModalContentProps> = ({
         </Section>
       )}
 
-      {isLoadingOutArgs ? (
+      {manualQuery.isError ? (
+        <Section>
+          <QueryError
+            query={manualQuery}
+            fallback="Could not load the inputs this action needs."
+          />
+        </Section>
+      ) : !manualQuery.isSuccess ? (
         <Section>
           <Spinner />
         </Section>
@@ -240,6 +271,7 @@ const ModalContent: React.FC<ModalContentProps> = ({
           <VariableList>
             {outArgEntries.map(([key, variable]) => {
               const varType = variable?.type || "string";
+              const value = valueOf(key);
 
               return (
                 <VariableRow key={key}>
@@ -256,10 +288,11 @@ const ModalContent: React.FC<ModalContentProps> = ({
                     <VariableInput
                       variableKey={key}
                       type={varType}
-                      value={variableValues[key] ?? variable?.value ?? ""}
+                      value={value}
                       disabled={mutation.isPending}
                       onChange={onValueChange}
                     />
+                    {errors[key] && <FieldError>{errors[key]}</FieldError>}
                   </VariableInputContainer>
                 </VariableRow>
               );

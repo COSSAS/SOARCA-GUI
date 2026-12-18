@@ -383,6 +383,34 @@ describe("FieldInput", () => {
     });
   });
 
+  it("keeps a key that has its own input out of the other-fields JSON", () => {
+    const onChange = vi.fn();
+    renderFields(
+      false,
+      [variablesField],
+      { playbook_variables: { __host__: { type: "string", value: "a" } } },
+      onChange,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit variable __host__" }),
+    );
+    const typed = '{ "value": "b", "note": "kept" }';
+    fireEvent.change(screen.getByLabelText("Other fields"), {
+      target: { value: typed },
+    });
+
+    expect(screen.getByLabelText("Other fields")).toHaveProperty(
+      "value",
+      typed,
+    );
+    expect(screen.getByRole("dialog").textContent).toContain(
+      'Set "value" in the form, not here.',
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("drops invalid JSON typed in a modal when it is cancelled", () => {
     renderFields(false, [variablesField], {
       playbook_variables: { __host__: { type: "string" } },
@@ -445,7 +473,7 @@ describe("FieldInput", () => {
     });
   });
 
-  it("preserves other types on switch and drops cleared primary addresses cleanly", () => {
+  it("preserves other types on switch and keeps extra addresses out of a cleared box", () => {
     const onChange = vi.fn();
     renderFields(
       false,
@@ -472,7 +500,7 @@ describe("FieldInput", () => {
       target: { value: "" },
     });
     expect(onChange).toHaveBeenCalledWith({
-      url: ["https://extra.example"],
+      url: ["", "https://extra.example"],
       ipv4: ["192.0.2.1"],
     });
   });
@@ -496,6 +524,33 @@ describe("FieldInput", () => {
       target: { value: " Step" },
     });
     expect(onChange).toHaveBeenCalledWith(" Step");
+  });
+
+  it.each([
+    [
+      "that only has command_b64",
+      { type: "manual", command_b64: "ZW5jb2RlZA==" },
+    ],
+    [
+      "with the empty command SOARCA returns",
+      { type: "manual", command: "", command_b64: "ZW5jb2RlZA==" },
+    ],
+  ])("edits a command %s as text and drops the encoded copy", (_, entry) => {
+    const field = cacao20.stepTypes.action.fields.find(
+      (candidate) => candidate.key === "commands",
+    )!;
+    const onChange = vi.fn();
+    renderFields(false, [field], { commands: [entry] }, onChange);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit command Command 1" }),
+    );
+    const command = within(screen.getByRole("dialog")).getByLabelText(
+      /^Command/,
+    );
+    expect(command).toHaveProperty("value", "encoded");
+    fireEvent.change(command, { target: { value: "ls" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onChange).toHaveBeenCalledWith([{ type: "manual", command: "ls" }]);
   });
 
   it("shows an empty entry list as not set while read-only", () => {

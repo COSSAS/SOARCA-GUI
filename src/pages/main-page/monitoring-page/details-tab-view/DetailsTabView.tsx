@@ -31,6 +31,7 @@ import {
 import {
   DetailedContainer,
   DetailedItemSummary,
+  NoVariables,
   Placeholder,
   VariableCellValue,
   VariableItemRow,
@@ -262,15 +263,7 @@ export const DetailsTabView: React.FC<DetailsTabViewProps> = ({ steps }) => {
                       </VariableListContainer>
                     ) : (
                       <VariableItemRow>
-                        <VariableCellValue
-                          style={{
-                            color: "var(--text-secondary)",
-                            textAlign: "center",
-                            flex: 1,
-                          }}
-                        >
-                          No variables available
-                        </VariableCellValue>
+                        <NoVariables>No variables available</NoVariables>
                       </VariableItemRow>
                     )}
                   </DetailsItem>

@@ -128,13 +128,15 @@ describe("General application utility functions", () => {
     expect(computeDurationMs(start, earlyEnd)).toBe(0);
   });
 
-  test("formatDuration uses millis format under 10s and rounds/minutes above, and includes hours when long", () => {
+  test("formatDuration shows seconds below a minute, then minutes and hours", () => {
     expect(formatDuration(undefined)).toBe("—");
+    expect(formatDuration(Number.NaN)).toBe("—");
+    expect(formatDuration(-1)).toBe("—");
     expect(formatDuration(1234)).toBe("1.234s");
+    expect(formatDuration(12345)).toBe("12.345s");
+    expect(formatDuration(59999.6)).toBe("1m 0s");
     // 65 seconds -> 1m 5s
     expect(formatDuration(65000)).toBe("1m 5s");
-    // rounding of total seconds
-    expect(formatDuration(10049)).toBe("0m 10s"); // 10049ms -> ~10s after rounding
 
     // hours formatting
     expect(formatDuration(3600000)).toBe("1h 0m 0s"); // exactly one hour

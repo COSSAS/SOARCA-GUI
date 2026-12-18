@@ -152,6 +152,31 @@ describe("RunPlaybookModal", () => {
     },
   );
 
+  it("blocks a run with an invalid value and leaves out blank numbers", async () => {
+    features.storedResources = false;
+    vi.mocked(triggerPlaybookById).mockResolvedValue({} as Execution);
+    renderModal(false, {
+      id: "playbook--numbers",
+      playbook_variables: {
+        __count__: { type: "integer", external: true, value: "5" },
+        __note__: { type: "string", external: true },
+      },
+    } as unknown as Playbook);
+    const [count] = screen.getAllByRole("textbox");
+
+    fireEvent.change(count, { target: { value: "abc" } });
+    expect(screen.getByText("Enter a whole number.")).toBeTruthy();
+    expect(runButton("Run with variables").disabled).toBe(true);
+
+    fireEvent.change(count, { target: { value: "" } });
+    fireEvent.click(runButton("Run with variables"));
+    await waitFor(() =>
+      expect(triggerPlaybookById).toHaveBeenCalledWith("playbook--numbers", {
+        __note__: { type: "string", value: "" },
+      }),
+    );
+  });
+
   it("does not show variable inputs or allow a run while checking", () => {
     vi.mocked(resolvePlaybook).mockReturnValue(new Promise(() => {}));
     renderModal();

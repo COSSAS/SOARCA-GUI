@@ -186,6 +186,7 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
         actions={(row) => (
           <RowActions
             label={`external variable ${row.name}`}
+            issuesPath={`playbook_variables.${row.name}`}
             onOpen={() => setOpenName(row.name)}
             editable={editing}
             // Without permission the source could stay behind in the mapping.
