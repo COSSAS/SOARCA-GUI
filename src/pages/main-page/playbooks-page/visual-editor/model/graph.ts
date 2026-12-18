@@ -4,11 +4,11 @@ import type { Position } from "./coordinates";
 import {
   CONNECTION_LABELS,
   countLinks,
-  getAllIssues,
   getAllLinks,
   getBlockedConnections,
   type Issue,
   type Link,
+  type OwnedIssue,
 } from "./rules";
 import type { CacaoSpec, ConnectionKind, StepTypeDefinition } from "./specs";
 
@@ -171,13 +171,12 @@ export const playbookToGraph = (
   playbook: Playbook,
   spec: CacaoSpec,
   positions: Record<string, Position>,
+  issues: readonly OwnedIssue[],
   readOnly = false,
-  mappedVariables?: ReadonlySet<string>,
 ): { nodes: GraphNode[]; edges: GraphEdge[] } => {
   const links = getAllLinks(playbook, spec).filter(
     (link) => playbook.workflow[link.target],
   );
-  const issues = getAllIssues(playbook, spec, mappedVariables);
   const incoming: Record<string, Link[]> = {};
   for (const link of links) (incoming[link.target] ??= []).push(link);
 

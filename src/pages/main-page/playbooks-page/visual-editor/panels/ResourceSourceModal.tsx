@@ -19,15 +19,15 @@ import {
   ThemeVariant,
 } from "@/components";
 import type { MappingSource } from "@/types";
-import { MappingVersionSelect } from "@/pages/main-page/store-pages/MappingVersionSelect";
+import { MappingVersionSelect } from "@/components/resources/MappingVersionSelect";
 import {
   LookupError,
   sourceFromValue,
   sourceLookups,
   sourceValue,
   useResourceSources,
-} from "@/pages/main-page/store-pages/ResourceSourceSelect";
-import { VariableFormModal } from "@/pages/main-page/store-pages/VariableFormModal";
+} from "@/components/resources/ResourceSourceSelect";
+import { VariableFormModal } from "@/components/resources/VariableFormModal";
 
 import {
   generatedPlaybookVariableName,
@@ -55,7 +55,7 @@ type Props = {
   /** Names already used by playbook variables and mappings. */
   existingNames: string[];
   /** Without a source the declaration's value is asked at run time. */
-  onSave: (name: string, type: string, source?: MappingSource) => void;
+  onApply: (name: string, type: string, source?: MappingSource) => void;
   onClose: () => void;
 };
 
@@ -63,7 +63,7 @@ type Props = {
 export const ResourceSourceModal: React.FC<Props> = ({
   declaration,
   existingNames,
-  onSave,
+  onApply,
   onClose,
 }) => {
   const { can } = useAuth();
@@ -94,9 +94,9 @@ export const ResourceSourceModal: React.FC<Props> = ({
       );
   };
 
-  const save = () => {
+  const apply = () => {
     if (!source && declaration) {
-      onSave(declaration.name, declaration.type);
+      onApply(declaration.name, declaration.type);
       return onClose();
     }
     if (!source) return setError("Select a variable or secret");
@@ -113,7 +113,7 @@ export const ResourceSourceModal: React.FC<Props> = ({
         : variables.data?.find((item) => item.name === source.variable)?.type;
     if (!type && !storedType)
       return setError("The selected variable is no longer available.");
-    onSave(trimmed, type ?? storedType!, source);
+    onApply(trimmed, type ?? storedType!, source);
     onClose();
   };
 
@@ -137,7 +137,7 @@ export const ResourceSourceModal: React.FC<Props> = ({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            save();
+            apply();
           }}
         >
           <Modal.Body>
@@ -213,7 +213,7 @@ export const ResourceSourceModal: React.FC<Props> = ({
               Cancel
             </Button>
             <Button type="submit" $variant={ThemeVariant.Primary}>
-              {declaration ? "Save" : "Add"}
+              {declaration ? "Apply" : "Add"}
             </Button>
           </Modal.Footer>
         </Modal.Form>
@@ -222,7 +222,7 @@ export const ResourceSourceModal: React.FC<Props> = ({
         <VariableFormModal
           onClose={() => setCreateOpen(false)}
           onCreated={(created) => {
-            onSave(
+            onApply(
               generatedPlaybookVariableName(created.name, existingNames),
               created.type,
               { variable: created.name },

@@ -4,18 +4,15 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/auth/AuthContext";
 import { loginUrl } from "@/auth/login";
 import type { Permission } from "@/auth/permissions";
-import {
-  Button,
-  ButtonIndicator,
-  CardTitle,
-  CenteredCardContent,
-  Link,
-  NotificationCard,
-  Spacer,
-  Spinner,
-  Text,
-  ThemeVariant,
-} from "@/components";
+import { Button, ButtonIndicator } from "@/components/Button";
+import { CardTitle } from "@/components/cards/Card";
+import { CenteredCardContent } from "@/components/Containers";
+import { Link } from "@/components/Link";
+import { NotificationCard } from "@/components/NotificationCard";
+import { Spacer } from "@/components/Spacer";
+import { PageSpinner } from "@/components/Spinner";
+import { Text } from "@/components/Typography";
+import { ThemeVariant } from "@/components/utils";
 import { PATHS } from "@/utils";
 
 export function RequirePermission({
@@ -26,22 +23,18 @@ export function RequirePermission({
   return can(permission) ? children : null;
 }
 
-export function AuthStatus() {
+export function AuthError() {
   const auth = useAuth();
   return (
     <Spacer $direction="vertical" $gap="md" $align="center">
-      {auth.isLoading ? (
-        <Spinner />
-      ) : (
-        <NotificationCard $variant={ThemeVariant.Error}>
-          <CardTitle>Sign-in unavailable</CardTitle>
-          <Text>
-            We could not check your sign-in status. Please try again. If the
-            problem continues, contact your administrator.
-          </Text>
-          <Button onClick={auth.retry}>Try again</Button>
-        </NotificationCard>
-      )}
+      <NotificationCard $variant={ThemeVariant.Error}>
+        <CardTitle>Sign-in unavailable</CardTitle>
+        <Text>
+          We could not check your sign-in status. Please try again. If the
+          problem continues, contact your administrator.
+        </Text>
+        <Button onClick={auth.retry}>Try again</Button>
+      </NotificationCard>
     </Spacer>
   );
 }
@@ -66,10 +59,11 @@ export function NoAccess() {
 export function AuthGate() {
   const auth = useAuth();
   const location = useLocation();
-  if (auth.isLoading || auth.isError) {
+  if (auth.isLoading) return <PageSpinner />;
+  if (auth.isError) {
     return (
       <CenteredCardContent>
-        <AuthStatus />
+        <AuthError />
       </CenteredCardContent>
     );
   }

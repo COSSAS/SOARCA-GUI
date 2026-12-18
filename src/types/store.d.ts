@@ -114,8 +114,6 @@ export type PlaybookMapping = {
   modified_by: IdentityRef;
 };
 
-export type PlaybookMappingVersion = PlaybookMapping & { current?: boolean };
-
 export type ReferenceStatus =
   | "ok"
   | "missing"

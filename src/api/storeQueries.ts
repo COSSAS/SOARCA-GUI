@@ -15,49 +15,66 @@ import {
   resolvePlaybook,
 } from "./store";
 
-/** Every component that reads the store uses these, so keys and caching match. */
+const cacaoKeys = (kind: CacaoResourceKind) => ["cacao", kind] as const;
+const resolveAll = () => ["resolve"] as const;
+
 export const storeQueries = {
+  cacaoKeys,
   cacaoResources: (kind: CacaoResourceKind) =>
     queryOptions({
-      queryKey: ["cacao", kind],
-      queryFn: () => getCacaoResources(kind),
+      queryKey: [...cacaoKeys(kind), "list"],
+      queryFn: ({ signal }) => getCacaoResources(kind, signal),
     }),
   cacaoResource: (kind: CacaoResourceKind, id: string) =>
     queryOptions({
-      queryKey: ["cacao", kind, id],
-      queryFn: () => getCacaoResource(kind, id),
+      queryKey: [...cacaoKeys(kind), "detail", id],
+      queryFn: ({ signal }) => getCacaoResource(kind, id, signal),
       enabled: !!id,
     }),
   cacaoFieldMapping: (kind: CacaoResourceKind, id: string) =>
     queryOptions({
-      queryKey: ["cacao", kind, id, "mapping"],
-      queryFn: () => getCacaoFieldMapping(kind, id),
+      queryKey: [...cacaoKeys(kind), "mapping", id],
+      queryFn: ({ signal }) => getCacaoFieldMapping(kind, id, signal),
       enabled: !!id,
     }),
   secretBackend: () =>
-    queryOptions({ queryKey: ["secret-backend"], queryFn: getSecretBackend }),
-  secrets: () => queryOptions({ queryKey: ["secrets"], queryFn: getSecrets }),
+    queryOptions({
+      queryKey: ["secrets", "backend"],
+      queryFn: ({ signal }) => getSecretBackend(signal),
+    }),
+  secrets: () =>
+    queryOptions({
+      queryKey: ["secrets", "list"],
+      queryFn: ({ signal }) => getSecrets(signal),
+    }),
   secretVersions: (secret: string) =>
     queryOptions({
-      queryKey: ["secret", secret, "versions"],
-      queryFn: () => getSecretVersions(secret),
+      queryKey: ["secrets", "versions", secret],
+      queryFn: ({ signal }) => getSecretVersions(secret, signal),
+      enabled: !!secret,
     }),
   variables: () =>
-    queryOptions({ queryKey: ["variables"], queryFn: getVariables }),
+    queryOptions({
+      queryKey: ["variables", "list"],
+      queryFn: ({ signal }) => getVariables(signal),
+    }),
   variableVersions: (variable: string) =>
     queryOptions({
-      queryKey: ["variable", variable, "versions"],
-      queryFn: () => getVariableVersions(variable),
+      queryKey: ["variables", "versions", variable],
+      queryFn: ({ signal }) => getVariableVersions(variable, signal),
+      enabled: !!variable,
     }),
   mapping: (playbookId: string) =>
     queryOptions({
       queryKey: ["mapping", playbookId],
-      queryFn: () => getPlaybookMapping(playbookId),
+      queryFn: ({ signal }) => getPlaybookMapping(playbookId, signal),
+      enabled: !!playbookId,
     }),
-  resolveAll: () => ["resolve"] as const,
+  resolveAll,
   resolve: (playbookId: string) =>
     queryOptions({
-      queryKey: ["resolve", playbookId],
-      queryFn: () => resolvePlaybook(playbookId),
+      queryKey: [...resolveAll(), playbookId],
+      queryFn: ({ signal }) => resolvePlaybook(playbookId, signal),
+      enabled: !!playbookId,
     }),
 };

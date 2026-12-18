@@ -1,5 +1,7 @@
 import styled from "styled-components";
-import { DetailsValue, ScrollArea, Spacer } from "@/components";
+import { DetailsValue } from "@/components/Details";
+import { ScrollArea } from "@/components/ScrollArea";
+import { Spacer } from "@/components/Spacer";
 
 export const AccountMenu = styled.div`
   margin-inline: -${({ theme }) => theme.spacing.xs};

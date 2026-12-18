@@ -10,6 +10,7 @@ import {
 import { ThemeProvider } from "styled-components";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
+import { routes } from "@/App";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { useAuth } from "@/auth/AuthContext";
 import { beginSignOut, isSigningOut, resetSigningOut } from "@/auth/oidc";
@@ -100,6 +101,36 @@ function renderApp() {
     </QueryClientProvider>,
   );
 }
+
+it.each(["No access to SOARCA", "Sign-in unavailable"])(
+  "keeps the shell and status polling off the %s screen",
+  async (message) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    if (message === "Sign-in unavailable")
+      vi.mocked(loadSession).mockRejectedValueOnce(new Error("Offline"));
+    else
+      vi.mocked(loadSession).mockResolvedValueOnce({
+        user: null,
+        noAccess: true,
+      });
+
+    const router = createMemoryRouter(routes, {
+      initialEntries: [PATHS.DASHBOARD],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider theme={theme}>
+          <RouterProvider router={router} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
 
 it("asks before logging out of a page with unsaved changes", async () => {
   renderApp();

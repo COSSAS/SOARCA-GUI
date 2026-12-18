@@ -87,11 +87,14 @@ function parseAuthConfig(value: unknown): SignInProvider[] {
   return parsed;
 }
 
-export async function loadAuthConfig(): Promise<SignInProvider[]> {
+export async function loadAuthConfig(
+  signal?: AbortSignal,
+): Promise<SignInProvider[]> {
   let res: Response;
   try {
-    res = await fetch("/auth-config.json", { cache: "no-store" });
-  } catch {
+    res = await fetch("/auth-config.json", { cache: "no-store", signal });
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new Error("auth-config.json could not be loaded");
   }
   if (res.status === 404) throw new Error("auth-config.json is not deployed");
@@ -103,7 +106,8 @@ export async function loadAuthConfig(): Promise<SignInProvider[]> {
   let body: unknown;
   try {
     body = await res.json();
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new Error("auth-config.json is not valid JSON");
   }
   return parseAuthConfig(body);

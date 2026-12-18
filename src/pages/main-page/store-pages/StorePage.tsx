@@ -1,18 +1,10 @@
-import { NavLink, useLocation } from "react-router";
+import { NavLink, Outlet } from "react-router";
 
 import { Notice, TablePage } from "@/components";
-import { PATHS } from "@/utils";
-
+import { RESOURCE_TABS } from "../resourceTabs";
 import { ResourceNotice, TableTabs } from "./StorePages.styles";
-import { CacaoResourcesPage } from "./CacaoResourcesPage";
-import { SecretsPage } from "./SecretsPage";
-import { RESOURCE_TABS, resourceTabAt } from "./utils";
-import { VariablesPage } from "./VariablesPage";
 
 export function StorePage() {
-  const { pathname } = useLocation();
-  const active = resourceTabAt(pathname)?.path;
-
   return (
     <TablePage>
       <ResourceNotice>
@@ -25,18 +17,7 @@ export function StorePage() {
           </NavLink>
         ))}
       </TableTabs>
-      {active === PATHS.SECRETS ? (
-        <SecretsPage />
-      ) : active === PATHS.AUTHENTICATION_INFO ? (
-        <CacaoResourcesPage
-          key="authentication-info"
-          kind="authentication-info"
-        />
-      ) : active === PATHS.TARGETS ? (
-        <CacaoResourcesPage key="target" kind="target" />
-      ) : (
-        <VariablesPage />
-      )}
+      <Outlet />
     </TablePage>
   );
 }

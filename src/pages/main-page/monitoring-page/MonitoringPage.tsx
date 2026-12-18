@@ -9,15 +9,16 @@ import {
 import React from "react";
 import { useNavigate } from "react-router";
 
-import { getReporterState } from "@/api/reporter";
+import { reporterQueries } from "@/api/reporterQueries";
 import {
   Badge,
   CardTitle,
   DataTable,
   HeaderActions,
   Icon,
+  Notice,
   QueryError,
-  Spinner,
+  PageSpinner,
   TableInset,
   TablePage,
   TableToolbar,
@@ -34,7 +35,7 @@ import {
   formatDateTime,
   formatDuration,
   parseDate,
-  PATHS,
+  executionDetailPath,
 } from "@/utils";
 
 interface PlaybookRow {
@@ -101,11 +102,8 @@ const columns: ColumnDef<PlaybookRow>[] = [
 
 export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
-  const query = useQuery({
-    queryKey: ["monitoring"],
-    queryFn: ({ signal }) => getReporterState(signal),
-    refetchInterval: (q) => (q.state.error ? 10000 : 1000),
-  });
+  const query = useQuery(reporterQueries.list());
+  if (query.isLoading) return <PageSpinner />;
   const rows = (query.data ?? []).map(toRow);
 
   return (
@@ -114,9 +112,14 @@ export const MonitoringPage: React.FC = () => {
         rows={query.data !== undefined ? rows : undefined}
       />
       <TableInset>
-        {query.isLoading ? (
-          <Spinner $size={ThemeSize.Medium} />
-        ) : query.isLoadingError ? (
+        {query.isRefetchError && (
+          <Notice
+            message="Could not refresh executions. The list below may be out of date."
+            onRetry={() => void query.refetch()}
+            retrying={query.isFetching}
+          />
+        )}
+        {query.isLoadingError ? (
           <QueryError query={query} fallback="Could not load executions" />
         ) : (
           <DataTable
@@ -127,14 +130,7 @@ export const MonitoringPage: React.FC = () => {
             initialSorting={[{ id: "started", desc: true }]}
             getRowId={(r) => r.id}
             minWidth={760}
-            onRowClick={(r) =>
-              navigate(
-                PATHS.MONITORING.DETAIL.replace(
-                  ":executionId",
-                  encodeURIComponent(r.id),
-                ),
-              )
-            }
+            onRowClick={(r) => navigate(executionDetailPath(r.id))}
           />
         )}
       </TableInset>
@@ -160,7 +156,7 @@ const PlaybooksExecutionsHeader: React.FC<PlaybooksExecutionsHeaderProps> = ({
 
   return (
     <TableToolbar>
-      <CardTitle>Playbooks executions</CardTitle>
+      <CardTitle>Playbook executions</CardTitle>
       {rows && (
         <HeaderActions>
           <Badge $variant={ThemeVariant.Success}>

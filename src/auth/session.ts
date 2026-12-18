@@ -14,8 +14,8 @@ export interface Session {
   noAccess: boolean;
 }
 
-export async function loadSession(): Promise<Session> {
-  const result = await getPrincipal();
+export async function loadSession(signal?: AbortSignal): Promise<Session> {
+  const result = await getPrincipal(signal);
   if (result.status !== "authenticated") {
     return { user: null, noAccess: result.status === "forbidden" };
   }

@@ -1,3 +1,7 @@
+import type {
+  SoarcaApiPlaybookExecutionStatus,
+  SoarcaApiStepExecutionStatus,
+} from "../enums";
 import { Variable } from "./cacao";
 import { ISODateString } from "./common";
 
@@ -16,14 +20,7 @@ export type StepExecutionReport = {
   variables: Record<string, Variable>;
 };
 
-export type SoarcaStepExecutionStatus =
-  | "successfully_executed"
-  | "ongoing"
-  | "failed"
-  | "server_side_error"
-  | "client_side_error"
-  | "timeout_error"
-  | "exception_condition_error";
+export type SoarcaStepExecutionStatus = `${SoarcaApiStepExecutionStatus}`;
 
 export type PlaybookExecutionReport = {
   description: string;
@@ -40,6 +37,4 @@ export type PlaybookExecutionReport = {
 };
 
 export type SoarcaPlaybookExecutionStatus =
-  | "successfully_executed"
-  | "ongoing"
-  | "failed";
+  `${SoarcaApiPlaybookExecutionStatus}`;

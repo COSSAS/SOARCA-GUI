@@ -6,7 +6,7 @@ import {
   IconPlayerPlay,
   IconTrash,
 } from "@tabler/icons-react";
-import React, { lazy, Suspense, useState } from "react";
+import React, { lazy, useState } from "react";
 
 import toast from "react-hot-toast";
 import { flushSync } from "react-dom";
@@ -28,13 +28,12 @@ import {
   Link,
   QueryError,
   Spacer,
-  Spinner,
+  PageSpinner,
   Text,
-  ThemeSize,
   ThemeVariant,
 } from "@/components";
 import { Playbook } from "@/types";
-import { PATHS } from "@/utils";
+import { PATHS, playbookEditJsonPath } from "@/utils";
 
 import { usePlaybookActions } from "../usePlaybookActions";
 import { generatePlaybookFilename } from "../utils";
@@ -47,8 +46,6 @@ const PlaybookWorkspace = lazy(() =>
     default: m.PlaybookWorkspace,
   })),
 );
-
-const loading = <Spinner $size={ThemeSize.Medium} />;
 
 /** Navigation state that opens the detail page in edit mode. */
 export type PlaybookDetailState = { editing?: boolean };
@@ -77,7 +74,7 @@ export const PlaybookDetailPage: React.FC = () => {
       },
     });
 
-  if (query.isLoading) return loading;
+  if (query.isLoading) return <PageSpinner />;
   if (deleted) return null;
 
   if (query.isLoadingError || !playbook) {
@@ -116,11 +113,7 @@ export const PlaybookDetailPage: React.FC = () => {
         <Button
           $variant={ThemeVariant.Primary}
           $ghost
-          onClick={() =>
-            navigate(
-              PATHS.PLAYBOOKS.EDIT_JSON.replace(":playbookId", playbookId),
-            )
-          }
+          onClick={() => navigate(playbookEditJsonPath(playbookId))}
         >
           <Icon $icon={IconBraces} />
           Edit JSON
@@ -166,22 +159,20 @@ export const PlaybookDetailPage: React.FC = () => {
 
   return (
     <>
-      <Suspense fallback={loading}>
-        <PlaybookWorkspace
-          key={playbook.id}
-          playbook={playbook}
-          leading={backLink}
-          actions={viewActions}
-          canEdit={canWrite}
-          initialEditing={openInEditMode}
-          onSave={save}
-          onDone={() => {
-            // A reload should not reopen edit mode.
-            if (location.state)
-              navigate(location.pathname, { replace: true, state: null });
-          }}
-        />
-      </Suspense>
+      <PlaybookWorkspace
+        key={playbook.id}
+        playbook={playbook}
+        leading={backLink}
+        actions={viewActions}
+        canEdit={canWrite}
+        initialEditing={openInEditMode}
+        onSave={save}
+        onDone={() => {
+          // A reload should not reopen edit mode.
+          if (location.state)
+            navigate(location.pathname, { replace: true, state: null });
+        }}
+      />
       {dialogs}
     </>
   );

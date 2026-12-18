@@ -1,7 +1,10 @@
-import { Button, Icon, ThemeSize, ThemeVariant } from "@/components";
 import { IconTrash, IconUpload } from "@tabler/icons-react";
 import React, { useCallback, useId, useState } from "react";
 import styled from "styled-components";
+
+import { Button } from "./Button";
+import { Icon } from "./Icon";
+import { ThemeSize, ThemeVariant } from "./utils";
 
 const FileDropWrapper = styled.div`
   position: relative;
@@ -96,7 +99,7 @@ const FileName = styled.div`
 
 export interface FileDropProps extends React.HTMLAttributes<HTMLDivElement> {
   $fileName?: string;
-  $onChange: (content: string, filename?: string) => void;
+  $onChange: (content: string, filename: string, error?: string) => void;
   $onRemove?: () => void;
   $accept?: string;
   disabled?: boolean;
@@ -109,11 +112,11 @@ export interface FileDropProps extends React.HTMLAttributes<HTMLDivElement> {
  * FileDrop
  *
  * Simple drag-and-drop and file picker component for single-file uploads.
- * Uses `onChange(content, filename?)` to deliver the file contents to the parent.
+ * Uses `$onChange(content, filename, error?)` to report the result to the parent.
  * @param $fileName - Optional currently selected filename to display.
  * @param $onChange - Called with (content, filename) when a file is selected or dropped.
  * @param $onRemove - Optional callback when the remove button is clicked.
- * @param $accept - File extension filter (e.g. ".json"). Defaults to ".json".
+ * @param $accept - Comma-separated file extensions. Defaults to ".json".
  * @param disabled - When true, disables interactions.
  * @param $hasError - When true the drop zone shows an error border. The page shows the error message itself.
  * @example
@@ -136,18 +139,30 @@ export const FileDrop: React.FC<FileDropProps> = ({
 
   const readFile = useCallback(
     (file: File) => {
+      const name = file.name.toLowerCase();
+      const extensions = $accept
+        .toLowerCase()
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (
+        extensions.length &&
+        !extensions.some((suffix) => name.endsWith(suffix))
+      ) {
+        $onChange("", file.name, `Only ${$accept} files are accepted.`);
+        return;
+      }
       const reader = new FileReader();
-      reader.onload = (event) => {
-        const content = event.target?.result as string;
-        $onChange(content, file.name);
+      const failed = () => $onChange("", file.name, "Could not read the file.");
+      reader.onload = () => {
+        if (typeof reader.result === "string")
+          $onChange(reader.result, file.name);
+        else failed();
       };
-      reader.onerror = () => {
-        // propagate empty content on error so parent can show message
-        $onChange("", file.name);
-      };
+      reader.onerror = failed;
       reader.readAsText(file);
     },
-    [$onChange],
+    [$accept, $onChange],
   );
 
   const handleDrop = useCallback(
@@ -156,17 +171,10 @@ export const FileDrop: React.FC<FileDropProps> = ({
       e.stopPropagation();
       if (disabled) return;
       setIsDragActive(false);
-      const files = e.dataTransfer.files;
-      if (files && files.length > 0) {
-        const file = files[0];
-        if ($accept && !file.name.endsWith($accept)) {
-          $onChange("", file.name);
-          return;
-        }
-        readFile(file);
-      }
+      const file = e.dataTransfer.files[0];
+      if (file) readFile(file);
     },
-    [$accept, disabled, $onChange, readFile],
+    [disabled, readFile],
   );
 
   const handleDragOver = useCallback(
@@ -183,6 +191,11 @@ export const FileDrop: React.FC<FileDropProps> = ({
     (e: React.DragEvent<HTMLLabelElement>) => {
       e.preventDefault();
       e.stopPropagation();
+      if (
+        e.relatedTarget instanceof Node &&
+        e.currentTarget.contains(e.relatedTarget)
+      )
+        return;
       setIsDragActive(false);
     },
     [],
@@ -190,17 +203,11 @@ export const FileDrop: React.FC<FileDropProps> = ({
 
   const handleFileSelect = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (files && files.length > 0) {
-        const file = files[0];
-        if ($accept && !file.name.endsWith($accept)) {
-          $onChange("", file.name);
-          return;
-        }
-        readFile(file);
-      }
+      const file = e.currentTarget.files?.[0];
+      e.currentTarget.value = "";
+      if (file) readFile(file);
     },
-    [$accept, $onChange, readFile],
+    [readFile],
   );
 
   return (

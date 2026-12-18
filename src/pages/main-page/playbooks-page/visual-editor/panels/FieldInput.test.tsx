@@ -14,7 +14,7 @@ import { createEmptyPlaybook } from "../model/edits";
 import type { Field } from "../model/specs";
 import { cacao20 } from "../model/specs/cacao-2.0";
 import { generatedEntryId } from "./entryModel";
-import { FieldInput } from "./FieldInput";
+import { PanelField } from "./panelSections";
 import { PanelFormContext } from "./panelForm";
 import { WorkspaceContext } from "../../workspace/workspaceContext";
 
@@ -97,12 +97,11 @@ const renderFields = (
           }}
         >
           {shown.map((field) => (
-            <FieldInput
+            <PanelField
               key={field.key}
               field={field}
               value={values[field.key]}
               entryType={entryType}
-              path={field.key}
               onChange={onChange}
             />
           ))}
@@ -219,7 +218,8 @@ describe("FieldInput", () => {
     fireEvent.change(within(edit).getByRole("textbox", { name: "Value" }), {
       target: { value: "application/json; profile=a:b" },
     });
-    fireEvent.click(within(edit).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(edit).getByRole("button", { name: "Apply" }));
+    expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "New header" }));
     const add = screen.getByRole("dialog", { name: "New header" });
     fireEvent.change(within(add).getByRole("textbox", { name: "Name" }), {
@@ -235,7 +235,7 @@ describe("FieldInput", () => {
     fireEvent.click(
       within(
         screen.getByRole("dialog", { name: "Edit POST /events" }),
-      ).getByRole("button", { name: "Save" }),
+      ).getByRole("button", { name: "Apply" }),
     );
     expect(onChange).toHaveBeenCalledWith([
       {
@@ -342,7 +342,40 @@ describe("FieldInput", () => {
       true,
     );
 
-    expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Apply|Save/ })).toBeNull();
+  });
+
+  it("discards added headers when the command edit is cancelled", () => {
+    const onChange = vi.fn();
+    const field = cacao20.stepTypes.action.fields.find(
+      (candidate) => candidate.key === "commands",
+    )!;
+    renderFields(
+      false,
+      [field],
+      {
+        commands: [{ type: "http-api", command: "POST /events" }],
+      },
+      onChange,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit command POST /events" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New header" }));
+    const header = within(screen.getByRole("dialog", { name: "New header" }));
+    fireEvent.change(header.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Accept" },
+    });
+    fireEvent.keyDown(header.getByRole("textbox", { name: "Value" }), {
+      key: "Enter",
+    });
+    expect(screen.getByText("Accept")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit command POST /events" }),
+    );
+    expect(screen.queryByText("Accept")).toBeNull();
   });
 
   it("edits imported entry fields through the other-fields JSON editor", () => {
@@ -372,7 +405,7 @@ describe("FieldInput", () => {
     fireEvent.change(screen.getByLabelText("Other fields"), {
       target: { value: '{\n  "imported_field": "updated"\n}' },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(onChange).toHaveBeenCalledWith({
       __host__: {
@@ -407,7 +440,7 @@ describe("FieldInput", () => {
     expect(screen.getByRole("dialog").textContent).toContain(
       'Set "value" in the form, not here.',
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -434,6 +467,7 @@ describe("FieldInput", () => {
       key: "agent_definitions",
       label: "Agents",
       kind: "entries",
+      entry: [],
       newEntry: { id: "typed-id", defaults: { type: "soarca" } },
     };
     expect(generatedEntryId(field, { type: "http-api" })).toMatch(
@@ -441,7 +475,7 @@ describe("FieldInput", () => {
     );
   });
 
-  it("adds a variable from the modal and changes the playbook only on save", () => {
+  it("adds a variable to the draft only after a valid Add", () => {
     const onChange = vi.fn();
     const value = { __host__: { type: "string" } };
     renderFields(
@@ -549,7 +583,7 @@ describe("FieldInput", () => {
     );
     expect(command).toHaveProperty("value", "encoded");
     fireEvent.change(command, { target: { value: "ls" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onChange).toHaveBeenCalledWith([{ type: "manual", command: "ls" }]);
   });
 

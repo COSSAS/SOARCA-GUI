@@ -7,9 +7,14 @@ export type PrincipalResult =
   // Signed in, but the account has no SOARCA role.
   | { status: "forbidden" };
 
-export async function getPrincipal(): Promise<PrincipalResult> {
+export async function getPrincipal(
+  signal?: AbortSignal,
+): Promise<PrincipalResult> {
   try {
-    const principal = await fetchFromApi<PrincipalPermissions>(PRINCIPAL_URL);
+    const principal = await fetchFromApi<PrincipalPermissions>(
+      PRINCIPAL_URL,
+      signal,
+    );
     return { status: "authenticated", principal };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401)

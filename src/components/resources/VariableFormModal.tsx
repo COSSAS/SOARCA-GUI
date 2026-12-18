@@ -25,7 +25,7 @@ import {
 } from "@/components";
 import type { StoredVariable } from "@/types";
 
-import { NAME_PATTERN } from "./utils";
+const NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,127}$/;
 
 interface VariableFormModalProps {
   /** The variable to edit. Leave out to create one. */

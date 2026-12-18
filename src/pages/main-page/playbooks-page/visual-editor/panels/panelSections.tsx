@@ -1,5 +1,4 @@
-import { IconInfoCircle } from "@tabler/icons-react";
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import styled from "styled-components";
 
@@ -7,21 +6,18 @@ import {
   CopyButton,
   FormGroup,
   FormLabel,
-  Icon,
   NotificationCard,
-  Popover,
-  ThemeSize,
   ThemeVariant,
 } from "@/components";
 
 import { getExtraFields, setExtraFields, setField } from "../model/fields";
 import type { Issue } from "../model/rules";
 import type { Field, PanelTab } from "../model/specs";
+import { EntryListEditor } from "./EntryListEditor";
 import { FieldInput } from "./FieldInput";
+import { InfoPopover } from "./InfoPopover";
 import { JsonFieldsEditor } from "./JsonFieldsEditor";
 import {
-  HelpSection,
-  Hint,
   IssueList,
   PanelBody,
   PanelHeader,
@@ -50,28 +46,6 @@ const InfoValue = styled.span`
   text-overflow: ellipsis;
   white-space: nowrap;
 `;
-
-export const InfoPopover = ({
-  label,
-  text,
-}: {
-  label: string;
-  text: string;
-}) => {
-  const id = `info-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return (
-    <Popover
-      id={id}
-      $label={label}
-      $compact
-      $trigger={<Icon $icon={IconInfoCircle} $size={ThemeSize.Small} />}
-    >
-      <HelpSection>
-        <Hint>{text}</Hint>
-      </HelpSection>
-    </Popover>
-  );
-};
 
 const Notice = ({
   issues,
@@ -144,8 +118,29 @@ export const Section: React.FC<{
   </SectionBox>
 );
 
-const isListField = (field: Field) =>
-  field.kind === "entries" || field.kind === "items";
+export function PanelField({
+  field,
+  value,
+  entryType,
+  onChange,
+}: {
+  field: Field;
+  value: unknown;
+  entryType?: string;
+  onChange: (value: unknown) => void;
+}) {
+  return field.entry ? (
+    <EntryListEditor field={field} value={value} onChange={onChange} />
+  ) : (
+    <FieldInput
+      field={field}
+      value={value}
+      path={field.key}
+      entryType={entryType}
+      onChange={onChange}
+    />
+  );
+}
 
 const groupBySection = (fields: Field[]) => {
   const sections = new Map<string | undefined, Field[]>();
@@ -167,11 +162,10 @@ const Fields = <T extends object>({
   onChange: Update<T>;
 }) =>
   fields.map((field) => (
-    <FieldInput
+    <PanelField
       key={field.key}
       field={field}
       value={(value as Record<string, unknown>)[field.key]}
-      path={field.key}
       onChange={(next) =>
         onChange((current) => setField(current, field.key, next))
       }
@@ -199,10 +193,8 @@ export const TabFields = <T extends object>({
   /** Shown after the fields of the named group. */
   extras?: Partial<Record<string, ReactNode>>;
 }) => {
-  const lists = fields.filter(isListField);
-  const sections = groupBySection(
-    fields.filter((field) => !isListField(field)),
-  );
+  const lists = fields.filter((field) => field.entry);
+  const sections = groupBySection(fields.filter((field) => !field.entry));
   const main = sections.get(undefined) ?? [];
   const named = [...sections].filter(
     (entry): entry is [string, Field[]] => entry[0] !== undefined,

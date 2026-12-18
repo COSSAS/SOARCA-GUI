@@ -6,8 +6,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { shouldRetryApiRequest } from "@/api/utils";
-import { AuthProvider } from "@/auth/AuthProvider";
-import App from "./App";
+import { routes } from "./App";
 import { ThemeModeProvider } from "./theme";
 import { GlobalStyles } from "./theme/GlobalStyles";
 import { ThemedApp } from "./theme/ThemedApp";
@@ -16,16 +15,7 @@ import { ThemedApp } from "./theme/ThemedApp";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: shouldRetryApiRequest } },
 });
-const router = createBrowserRouter([
-  {
-    path: "*",
-    element: (
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    ),
-  },
-]);
+const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

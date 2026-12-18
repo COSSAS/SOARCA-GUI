@@ -1,7 +1,12 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { manualQueries } from "@/api/manualQueries";
+import { playbookQueries } from "@/api/playbookQueries";
 import { createPlaybook, getPlaybooks } from "@/api/playbooks";
 import { getReportOfExecutionById } from "@/api/reporter";
+import { statusQueries } from "@/api/statusQueries";
+import { storeQueries } from "@/api/storeQueries";
 import {
   ApiError,
   fetchFromApi,
@@ -51,7 +56,84 @@ describe("shouldRetryApiRequest", () => {
   });
 });
 
+describe("API queries", () => {
+  it("aborts the playbook request when the last reader leaves", async () => {
+    const started = Promise.withResolvers<AbortSignal>();
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          if (!signal) throw new Error("Expected a cancellable request");
+          started.resolve(signal);
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const observer = new QueryObserver(
+      new QueryClient(),
+      playbookQueries.detail("book"),
+    );
+    const unsubscribe = observer.subscribe(() => {});
+    const signal = await started.promise;
+    expect(signal.aborted).toBe(false);
+    unsubscribe();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("does not request a manual action without a step ID", () => {
+    const observer = new QueryObserver(
+      new QueryClient(),
+      manualQueries.step("exec", ""),
+    );
+    const unsubscribe = observer.subscribe(() => {});
+    expect(observer.getCurrentResult().fetchStatus).toBe("idle");
+    unsubscribe();
+  });
+
+  it("keeps ping as plain text", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("pong")));
+    await expect(
+      new QueryClient().fetchQuery(statusQueries.ping()),
+    ).resolves.toBe("pong");
+  });
+
+  it("invalidates the list, object and mapping of only the saved resource kind", async () => {
+    const client = new QueryClient();
+    const keys = [
+      storeQueries.cacaoResources("target").queryKey,
+      storeQueries.cacaoResource("target", "id").queryKey,
+      storeQueries.cacaoFieldMapping("target", "id").queryKey,
+      storeQueries.cacaoResources("authentication-info").queryKey,
+    ];
+    for (const key of keys) client.setQueryData(key, []);
+    await client.invalidateQueries({
+      queryKey: storeQueries.cacaoKeys("target"),
+    });
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(
+      [true, true, true, false],
+    );
+  });
+});
+
 describe("requestFromApi", () => {
+  it("preserves cancellation while the response body is being read", async () => {
+    const controller = new AbortController();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => {
+          controller.abort();
+          throw controller.signal.reason;
+        },
+      }),
+    );
+    await expect(
+      fetchFromApi("/api/test", controller.signal),
+    ).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
   it("passes a cancelled request through instead of reporting it offline", async () => {
     const controller = new AbortController();
     const abort = new DOMException("Aborted", "AbortError");

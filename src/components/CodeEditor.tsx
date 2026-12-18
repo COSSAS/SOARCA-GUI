@@ -75,21 +75,22 @@ const EditorTextarea = styled.textarea`
   }
 `;
 
-const fitText = (textarea: HTMLTextAreaElement) => {
+const fitText = (textarea: HTMLTextAreaElement, viewport: HTMLDivElement) => {
   // Measure the text without the flex fill, so shortening it removes overflow.
+  const scrollTop = viewport.scrollTop;
   textarea.style.flex = "none";
   textarea.style.height = "0px";
   textarea.style.height = `${textarea.scrollHeight}px`;
   textarea.style.removeProperty("flex");
+  viewport.scrollTop = scrollTop;
 };
 
-export interface CodeEditorProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface CodeEditorProps extends Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "value" | "defaultValue" | "onChange" | "id"
+> {
   $value: string;
   $onChange?: (value: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  /** Shows the text without letting the user change it. */
-  readOnly?: boolean;
   $hasError?: boolean;
   $minHeight?: string;
   $required?: boolean;
@@ -124,33 +125,44 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   $minHeight,
   $required,
   $inputId,
+  className,
+  style,
   ...rest
 }) => {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current && viewportRef.current)
+      fitText(ref.current, viewportRef.current);
+  }, [$value, placeholder]);
   useLayoutEffect(() => {
     const textarea = ref.current;
-    if (!textarea) return;
-    fitText(textarea);
+    const viewport = viewportRef.current;
+    if (!textarea || !viewport) return;
     let width = textarea.clientWidth;
     const observer = new ResizeObserver(() => {
       if (textarea.clientWidth === width) return;
       width = textarea.clientWidth;
-      fitText(textarea);
+      fitText(textarea, viewport);
     });
     observer.observe(textarea);
     return () => observer.disconnect();
-  }, [$value, placeholder]);
+  }, []);
 
   return (
-    <EditorContainer {...rest}>
+    <EditorContainer className={className} style={style}>
       <EditorFrame
         $hasError={$hasError}
         $minHeight={$minHeight}
         $readOnly={readOnly}
         $disabled={disabled}
       >
-        <EditorScrollArea verticalOnly fillHeight>
+        <EditorScrollArea ref={viewportRef} verticalOnly fillHeight>
           <EditorTextarea
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            {...rest}
             ref={ref}
             id={$inputId}
             value={$value}

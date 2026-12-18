@@ -21,14 +21,13 @@ import {
   QueryError,
   RequiredMark,
   Spacer,
-  Spinner,
+  PageSpinner,
   Text,
-  ThemeSize,
   ThemeVariant,
 } from "@/components";
 import CodeEditor from "@/components/CodeEditor";
 import { Playbook } from "@/types";
-import { PATHS } from "@/utils";
+import { playbookDetailPath } from "@/utils";
 
 import { ActionButtons, ErrorMessage } from "./shared.styles";
 import { validatePlaybookJson } from "./utils";
@@ -38,7 +37,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { playbookId = "" } = useParams();
-  const detailPath = PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId);
+  const detailPath = playbookDetailPath(playbookId);
   const [draft, setDraft] = useState<{ id: string; content: string } | null>(
     null,
   );
@@ -110,6 +109,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
     updateMutation.mutate({ ...validation.data, id: playbookId });
   };
 
+  if (query.isLoading) return <PageSpinner />;
   const canSubmit = hasChanges && !error && !updateMutation.isPending;
 
   return (
@@ -124,9 +124,7 @@ export const PlaybookJsonEditPage: React.FC = () => {
           <CardTitle>Edit playbook JSON: {playbook?.name ?? "..."}</CardTitle>
         </CardHeader>
         <CardBody>
-          {query.isLoading ? (
-            <Spinner $size={ThemeSize.Medium} />
-          ) : query.isLoadingError ? (
+          {query.isLoadingError ? (
             <QueryError query={query} fallback="Could not load playbook" />
           ) : !playbook ? (
             <Text>Playbook not found</Text>

@@ -23,7 +23,7 @@ import {
   ThemeVariant,
 } from "@/components";
 import { Playbook } from "@/types";
-import { PATHS } from "@/utils";
+import { playbookDetailPath, playbookEditJsonPath } from "@/utils";
 
 import type { PlaybookDetailState } from "./playbook-detail-page/PlaybookDetailPage";
 import { usePlaybookActions } from "./usePlaybookActions";
@@ -80,21 +80,16 @@ export const PlaybookActionsMenu: React.FC<PlaybookActionsMenuProps> = ({
         <RequirePermission permission={Permissions.PlaybookWrite}>
           <PopoverItem
             onClick={() =>
-              navigate(
-                PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbook.id),
-                { state: { editing: true } satisfies PlaybookDetailState },
-              )
+              navigate(playbookDetailPath(playbook.id), {
+                state: { editing: true } satisfies PlaybookDetailState,
+              })
             }
           >
             <Icon $icon={IconPencil} />
             Edit
           </PopoverItem>
           <PopoverItem
-            onClick={() =>
-              navigate(
-                PATHS.PLAYBOOKS.EDIT_JSON.replace(":playbookId", playbook.id),
-              )
-            }
+            onClick={() => navigate(playbookEditJsonPath(playbook.id))}
           >
             <Icon $icon={IconBraces} />
             Edit JSON

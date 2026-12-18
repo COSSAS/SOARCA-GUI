@@ -33,7 +33,7 @@ import {
   type GraphEdgeData,
 } from "../model/graph";
 import { getPositions, spreadFraction, type Size } from "../model/layout";
-import { canConnect } from "../model/rules";
+import { canConnect, type OwnedIssue } from "../model/rules";
 import type { CacaoSpec } from "../model/specs";
 import { getConnectionColor } from "./colors";
 import { FIT_VIEW_OPTIONS, STEP_TYPE_MIME } from "./constants";
@@ -68,7 +68,7 @@ const MIN_ZOOM = 0.2;
 type FlowCanvasProps = Selection & {
   playbook: Playbook;
   spec: CacaoSpec;
-  mappedVariables?: ReadonlySet<string>;
+  issues: readonly OwnedIssue[];
   onOpenStep: (id: string) => void;
   /** Leave out for a read-only diagram. */
   editor?: CanvasEditor;
@@ -84,7 +84,7 @@ const toLink = (connection: Connection | Edge) => ({
 export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   playbook,
   spec,
-  mappedVariables,
+  issues,
   editor,
   selectedIds,
   onSelect,
@@ -111,15 +111,15 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
         playbook,
         spec,
         getPositions(playbook, spec),
+        issues,
         readOnly,
-        mappedVariables,
       ),
-    [playbook, spec, readOnly, mappedVariables],
+    [playbook, spec, issues, readOnly],
   );
   // React Flow rebuilds a node from scratch when it receives a new node object, and
   // hides it until it has a size. The sizes it measured are kept here and handed back.
   const [sizes, setSizes] = useState<Record<string, Size>>({});
-  const nodes = useMemo(
+  const baseNodes = useMemo(
     (): StepFlowNode[] =>
       graph.nodes.map((node) => ({
         ...node,
@@ -128,6 +128,17 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
       })),
     [graph.nodes, sizes, selectedIds],
   );
+  const [drag, setDrag] = useState<{
+    graph: typeof graph;
+    positions: Record<string, Position>;
+  }>();
+  const nodes = useMemo(() => {
+    if (drag?.graph !== graph) return baseNodes;
+    return baseNodes.map((node) => {
+      const position = drag.positions[node.id];
+      return position ? { ...node, position, dragging: true } : node;
+    });
+  }, [baseNodes, drag, graph]);
   const edges = useMemo(
     (): Edge<GraphEdgeData>[] =>
       graph.edges.map((edge) => ({
@@ -147,16 +158,24 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
 
     if (!editor) return;
     const selected = new Set(selectedIds);
+    const dragging: Record<string, Position> = {};
     const moved: Record<string, Position> = {};
     for (const change of changes) {
       if (change.type === "select") {
         if (change.selected) selected.add(change.id);
         else selected.delete(change.id);
-      } else if (change.type === "position" && change.position)
-        moved[change.id] = change.position;
+      } else if (change.type === "position" && change.position) {
+        if (change.dragging) dragging[change.id] = change.position;
+        else moved[change.id] = change.position;
+      }
     }
     if (changes.getByType("select").length) onSelect([...selected]);
-    if (Object.keys(moved).length) editor.edit((p) => setPositions(p, moved));
+    // React Flow sends the entire dragged selection again on release.
+    if (Object.keys(dragging).length) setDrag({ graph, positions: dragging });
+    if (Object.keys(moved).length) {
+      setDrag(undefined);
+      editor.edit((p) => setPositions(p, moved));
+    }
   };
 
   const handleEdgesChange = (changes: EdgeChangeset<Edge<GraphEdgeData>>) => {

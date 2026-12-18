@@ -7,14 +7,13 @@ import {
 import React from "react";
 import { useParams } from "react-router";
 
-import { getReportOfExecutionById } from "@/api/reporter";
+import { reporterQueries } from "@/api/reporterQueries";
 import {
   Badge,
   CardBody,
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
   DetailsGrid,
   DetailsItem,
   DetailsValue,
@@ -25,7 +24,7 @@ import {
   Notice,
   QueryError,
   Spacer,
-  Spinner,
+  PageSpinner,
   Tabs,
   TabsProvider,
   Text,
@@ -45,7 +44,6 @@ import {
   TabsSection,
 } from "./ExecutionDetailPage.styles";
 
-import { SoarcaApiPlaybookExecutionStatus } from "@/enums";
 import { formatDateTime, PATHS } from "@/utils";
 import { DetailsTabView } from "./details-tab-view/DetailsTabView";
 import { TimelineTabView } from "./timeline-tab-view/TimelineTabView";
@@ -54,31 +52,14 @@ const TABS = { timeline: "timeline", detailed: "detailed" } as const;
 
 export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
-  const query = useQuery({
-    queryKey: ["report", executionId],
-    queryFn: ({ signal }) => getReportOfExecutionById(executionId!, signal),
-    enabled: !!executionId,
-    staleTime: 1000,
-    retry: false,
-    refetchInterval: ({ state: { data, error } }) =>
-      data?.status !== SoarcaApiPlaybookExecutionStatus.ONGOING
-        ? false
-        : error
-          ? 10000
-          : 1000,
-  });
+  const query = useQuery(reporterQueries.detail(executionId));
+  if (query.isLoading) return <PageSpinner />;
 
   const { data: report, refetch } = query;
   const steps = Object.values(report?.step_results || {});
   const status = getPlaybookStatusFromSoarcaStatus(report?.status);
 
   const renderBody = () => {
-    if (query.isLoading)
-      return (
-        <CenteredCardContent>
-          <Spinner $size={ThemeSize.Medium} />
-        </CenteredCardContent>
-      );
     if (query.isLoadingError)
       return (
         <QueryError query={query} fallback="Could not load execution report" />

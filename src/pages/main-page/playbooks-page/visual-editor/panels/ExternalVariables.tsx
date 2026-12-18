@@ -18,7 +18,7 @@ import {
 import type { MappingSource, Playbook, Variable } from "@/types";
 
 import { validateVariableName } from "../model/resourceNames";
-import type { Field } from "../model/specs";
+import type { ValueField } from "../model/specs";
 import { EntryModal } from "./EntryModal";
 import { variableId, type Entry } from "./entryModel";
 import {
@@ -27,7 +27,7 @@ import {
   RowActions,
   type EntryColumn,
 } from "./EntryTable";
-import { InfoPopover } from "./panelSections";
+import { InfoPopover } from "./InfoPopover";
 import { ResourceSourceModal } from "./ResourceSourceModal";
 import { disabledStoredResourceButtonProps } from "./storedResourceButtonProps";
 import { useWorkspace } from "../../workspace/workspaceContext";
@@ -37,7 +37,7 @@ type Row = { name: string; declaration: Variable; source?: MappingSource };
 type Props = {
   playbook: Playbook;
   /** Fields of a playbook variable, for its modal. */
-  fields: Field[];
+  fields: ValueField[];
 };
 
 const setEntry = <T,>(
@@ -64,7 +64,7 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
   const [openName, setOpenName] = useState<string>();
   const resolve = useQuery({
     ...storeQueries.resolve(playbook.id),
-    enabled: mapping.canRead && !isNew,
+    enabled: !!playbook.id && mapping.canRead && !isNew,
   });
   const declared = playbook.playbook_variables ?? {};
   const rows: Row[] = Object.entries(declared)
@@ -233,7 +233,7 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
             }
           }
           existingNames={[...Object.keys(declared), ...Object.keys(bindings)]}
-          onSave={(name, type, source) =>
+          onApply={(name, type, source) =>
             change({
               playbook: declared[name]
                 ? undefined
@@ -279,8 +279,8 @@ export const ExternalVariables: React.FC<Props> = ({ playbook, fields }) => {
                     ]),
                 }
           }
-          saveLabel={openRow ? undefined : "Add"}
-          onSave={
+          actionLabel={openRow ? "Apply" : "Add"}
+          onApply={
             openRow && !editing
               ? undefined
               : (entry, name) => {

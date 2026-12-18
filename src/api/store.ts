@@ -39,20 +39,25 @@ const deleteStoredResource = (url: string, conflictMessage: string) =>
     );
   });
 
-export const getSecretBackend = () =>
-  fetchFromApi<SecretBackend>(`/api/secret/backend`);
+export const getSecretBackend = (signal?: AbortSignal) =>
+  fetchFromApi<SecretBackend>(`/api/secret/backend`, signal);
 
-export const getSecrets = () => fetchFromApi<SecretMetadata[]>(`/api/secret/`);
+export const getSecrets = (signal?: AbortSignal) =>
+  fetchFromApi<SecretMetadata[]>(`/api/secret/`, signal);
 
-export const getSecretVersions = (secret: string) =>
-  fetchFromApi<SecretVersion[]>(`/api/secret/${segment(secret)}/versions`);
+export const getSecretVersions = (secret: string, signal?: AbortSignal) =>
+  fetchFromApi<SecretVersion[]>(
+    `/api/secret/${segment(secret)}/versions`,
+    signal,
+  );
 
-export const getVariables = () =>
-  fetchFromApi<StoredVariable[]>(`/api/variable/`);
+export const getVariables = (signal?: AbortSignal) =>
+  fetchFromApi<StoredVariable[]>(`/api/variable/`, signal);
 
-export const getVariableVersions = (variable: string) =>
+export const getVariableVersions = (variable: string, signal?: AbortSignal) =>
   fetchFromApi<StoredVariableVersion[]>(
     `/api/variable/${segment(variable)}/versions`,
+    signal,
   );
 
 export const createVariable = (variable: NewStoredVariable) =>
@@ -91,9 +96,10 @@ export const deleteVariable = (variable: string) =>
   );
 
 /** Resolves to null when the playbook has no mapping yet. */
-export const getPlaybookMapping = (playbookId: string) =>
+export const getPlaybookMapping = (playbookId: string, signal?: AbortSignal) =>
   fetchFromApi<PlaybookMapping>(
     `/api/playbook/${segment(playbookId)}/mapping`,
+    signal,
   ).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
@@ -114,19 +120,25 @@ export const savePlaybookMapping = (
 export const deletePlaybookMapping = (playbookId: string) =>
   deleteToApi(`/api/playbook/${segment(playbookId)}/mapping`);
 
-export const resolvePlaybook = (playbookId: string) =>
-  fetchFromApi<PlaybookResolve>(`/api/playbook/${segment(playbookId)}/resolve`);
+export const resolvePlaybook = (playbookId: string, signal?: AbortSignal) =>
+  fetchFromApi<PlaybookResolve>(
+    `/api/playbook/${segment(playbookId)}/resolve`,
+    signal,
+  );
 
 const cacaoPath = (kind: CacaoResourceKind, id?: string) =>
   `/api/cacao/${kind}/${id ? segment(id) : ""}`;
 
-export const getCacaoResources = <K extends CacaoResourceKind>(kind: K) =>
-  fetchFromApi<CacaoResource<K>[]>(cacaoPath(kind));
+export const getCacaoResources = <K extends CacaoResourceKind>(
+  kind: K,
+  signal?: AbortSignal,
+) => fetchFromApi<CacaoResource<K>[]>(cacaoPath(kind), signal);
 
 export const getCacaoResource = <K extends CacaoResourceKind>(
   kind: K,
   id: string,
-) => fetchFromApi<CacaoResource<K>>(cacaoPath(kind, id));
+  signal?: AbortSignal,
+) => fetchFromApi<CacaoResource<K>>(cacaoPath(kind, id), signal);
 
 export const createCacaoResource = <K extends CacaoResourceKind>(
   kind: K,
@@ -156,8 +168,12 @@ export const deleteCacaoResource = (kind: CacaoResourceKind, id: string) =>
 const cacaoMappingPath = (kind: CacaoResourceKind, id: string) =>
   `${cacaoPath(kind, id)}/mapping`;
 
-export const getCacaoFieldMapping = (kind: CacaoResourceKind, id: string) =>
-  fetchFromApi<CacaoFieldMapping>(cacaoMappingPath(kind, id)).catch(
+export const getCacaoFieldMapping = (
+  kind: CacaoResourceKind,
+  id: string,
+  signal?: AbortSignal,
+) =>
+  fetchFromApi<CacaoFieldMapping>(cacaoMappingPath(kind, id), signal).catch(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
