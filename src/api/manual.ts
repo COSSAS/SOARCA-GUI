@@ -12,7 +12,12 @@ export const postStepActionResult = (data: ManualOutArgsUpdatePayload) =>
     data,
   );
 
-export const getStepManualData = (executionId: string, stepId: string) =>
+export const getStepManualData = (
+  executionId: string,
+  stepId: string,
+  signal?: AbortSignal,
+) =>
   fetchFromApi<InteractionCommandData>(
     `/api/manual/${encodeURIComponent(executionId)}/${encodeURIComponent(stepId)}`,
+    signal,
   );

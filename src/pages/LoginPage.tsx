@@ -10,7 +10,7 @@ import logoDark from "@/assets/soarca-logo-cropped-dark.svg";
 import logo from "@/assets/soarca-logo-cropped.svg";
 import { useAuth, type AuthState } from "@/auth/AuthContext";
 import { AuthStatus, NoAccess } from "@/auth/AuthGate";
-import { loadAuthConfig } from "@/auth/config";
+import { authQueries } from "@/auth/authQueries";
 import {
   providerIcons,
   signInErrorMessage,
@@ -71,7 +71,9 @@ export const LoginPage: React.FC = () => {
     queryKey: ["auth", "callback"],
     queryFn: async () => {
       const target = await finishSignIn();
-      await queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
+      await queryClient.invalidateQueries({
+        queryKey: authQueries.session().queryKey,
+      });
       return target;
     },
     enabled: isCallback,
@@ -80,10 +82,8 @@ export const LoginPage: React.FC = () => {
   });
 
   const config = useQuery({
-    queryKey: ["auth", "config"],
-    queryFn: loadAuthConfig,
+    ...authQueries.config(),
     enabled: !isCallback && !auth.isLoading && !auth.user && !auth.noAccess,
-    retry: false,
   });
 
   useEffect(() => {

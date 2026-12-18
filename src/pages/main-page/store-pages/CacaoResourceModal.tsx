@@ -142,13 +142,9 @@ const ResourceEditor = ({
       onClose();
     },
     onSettled: () => {
-      const id = base.resource?.object.id ?? stored.id;
       return Promise.all([
         queryClient.invalidateQueries({
-          queryKey: storeQueries.cacaoResources(kind).queryKey,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: storeQueries.cacaoFieldMapping(kind, id).queryKey,
+          queryKey: storeQueries.cacaoKeys(kind),
         }),
         queryClient.invalidateQueries({
           queryKey: storeQueries.resolveAll(),
@@ -355,7 +351,7 @@ export const CacaoResourceModal = (props: Props) => {
   const canReadMapping = can(Permissions.MappingRead);
   const query = useQuery({
     ...storeQueries.cacaoFieldMapping(kind, resource?.object.id ?? ""),
-    enabled: !!resource && canReadMapping,
+    enabled: !!resource?.object.id && canReadMapping,
   });
   if (!resource || !canReadMapping || query.data !== undefined)
     return (

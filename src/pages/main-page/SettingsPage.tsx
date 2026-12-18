@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
 
-import { getSystemStatus } from "@/api/status";
+import { statusQueries } from "@/api/statusQueries";
 import { useAuth } from "@/auth/AuthContext";
 import { Permissions } from "@/auth/permissions";
 import {
@@ -10,7 +10,6 @@ import {
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
   DetailsGrid,
   DetailsItem,
   DetailsValue,
@@ -18,9 +17,7 @@ import {
   Link,
   NotificationCard,
   Spacer,
-  Spinner,
   Text,
-  ThemeSize,
   ThemeVariant,
 } from "@/components";
 import { formatDateTime, formatDuration, SOARCA_DOC_URL } from "@/utils";
@@ -33,9 +30,7 @@ export const SettingsPage: React.FC = () => {
   const canReadStatus = can(Permissions.StatusRead);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["system-status"],
-    queryFn: getSystemStatus,
-    refetchInterval: 5000,
+    ...statusQueries.system(),
     enabled: canReadStatus,
   });
 
@@ -80,9 +75,7 @@ export const SettingsPage: React.FC = () => {
           {!canReadStatus ? (
             <Text>Your account cannot view SOARCA status details.</Text>
           ) : isLoading ? (
-            <CenteredCardContent>
-              <Spinner $size={ThemeSize.Medium} />
-            </CenteredCardContent>
+            <Text role="status">Loading status...</Text>
           ) : (
             <DetailsGrid>
               <DetailsItem>

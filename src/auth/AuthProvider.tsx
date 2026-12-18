@@ -5,17 +5,12 @@ import { useNavigate } from "react-router";
 import { redirectToLogin } from "@/api/utils";
 import { AuthContext } from "@/auth/AuthContext";
 import { resetSigningOut } from "@/auth/oidc";
-import { loadSession } from "@/auth/session";
+import { authQueries } from "@/auth/authQueries";
 import { PATHS } from "@/utils";
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const navigate = useNavigate();
-  const session = useQuery({
-    queryKey: ["auth", "session"],
-    queryFn: loadSession,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const session = useQuery(authQueries.session());
   const data = session.data;
   const user = data?.user;
 

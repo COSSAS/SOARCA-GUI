@@ -82,7 +82,8 @@ export async function requestFromApi<T>(
   let body: unknown;
   try {
     body = await res.json();
-  } catch {
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
     if (res.ok) {
       throw new ApiError(502, {
         status: 502,

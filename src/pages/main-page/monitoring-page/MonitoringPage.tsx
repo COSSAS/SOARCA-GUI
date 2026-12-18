@@ -9,7 +9,7 @@ import {
 import React from "react";
 import { useNavigate } from "react-router";
 
-import { getReporterState } from "@/api/reporter";
+import { reporterQueries } from "@/api/reporterQueries";
 import {
   Badge,
   CardTitle,
@@ -102,11 +102,7 @@ const columns: ColumnDef<PlaybookRow>[] = [
 
 export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
-  const query = useQuery({
-    queryKey: ["monitoring"],
-    queryFn: ({ signal }) => getReporterState(signal),
-    refetchInterval: (q) => (q.state.error ? 10000 : 1000),
-  });
+  const query = useQuery(reporterQueries.list());
   const rows = (query.data ?? []).map(toRow);
 
   return (

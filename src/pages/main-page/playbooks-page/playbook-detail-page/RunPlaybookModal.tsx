@@ -82,7 +82,7 @@ export const RunPlaybookModal: React.FC<RunPlaybookModalProps> = ({
     STORED_RESOURCES_AVAILABLE && can(Permissions.MappingRead);
   const resolve = useQuery({
     ...storeQueries.resolve(playbook.id),
-    enabled: isOpen && canReadMapping,
+    enabled: !!playbook.id && isOpen && canReadMapping,
   });
   const checking = canReadMapping && resolve.isLoading;
   const resolveFailed = canReadMapping && resolve.isLoadingError;

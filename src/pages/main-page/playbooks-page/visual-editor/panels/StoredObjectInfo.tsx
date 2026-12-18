@@ -26,7 +26,7 @@ export const StoredObjectInfo = ({
     );
   const query = useQuery({
     ...storeQueries.cacaoResource(kind, id),
-    enabled: canRead,
+    enabled: !!id && canRead,
     retry: false,
   });
   if (!STORED_RESOURCES_AVAILABLE) return null;

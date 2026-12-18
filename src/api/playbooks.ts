@@ -15,14 +15,15 @@ const dropUnsetDates = (playbook: Playbook): Playbook => {
 };
 
 // The database store encodes an empty list as null.
-export const getPlaybooks = () =>
-  fetchFromApi<Playbook[] | null>(`/api/playbook/`).then((playbooks) =>
+export const getPlaybooks = (signal?: AbortSignal) =>
+  fetchFromApi<Playbook[] | null>(`/api/playbook/`, signal).then((playbooks) =>
     (playbooks ?? []).map(dropUnsetDates),
   );
 
-export const getPlaybookById = (playbookId: string) =>
+export const getPlaybookById = (playbookId: string, signal?: AbortSignal) =>
   fetchFromApi<Playbook>(
     `/api/playbook/${encodeURIComponent(playbookId)}`,
+    signal,
   ).then(dropUnsetDates);
 
 export const createPlaybook = (playbook: Partial<Playbook>) =>

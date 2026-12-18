@@ -9,7 +9,9 @@ import {
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 
-import { getStepManualData, postStepActionResult } from "@/api/manual";
+import { postStepActionResult } from "@/api/manual";
+import { manualQueries } from "@/api/manualQueries";
+import { reporterQueries } from "@/api/reporterQueries";
 import { formatErrorForToast } from "@/api/utils";
 import {
   Button,
@@ -77,11 +79,9 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
     {},
   );
 
-  const manualQuery = useQuery({
-    queryKey: ["manual", executionId, activeStep?.step_id],
-    queryFn: () => getStepManualData(executionId!, activeStep!.step_id),
-    enabled: !!activeStep && !!executionId,
-  });
+  const manualQuery = useQuery(
+    manualQueries.step(executionId, activeStep?.step_id),
+  );
   const outArgs = manualQuery.data?.out_args ?? {};
   const valueOf = (key: string) =>
     variableValues[key] ?? outArgs[key]?.value ?? "";
@@ -99,12 +99,15 @@ export const ManualActionModal: React.FC<ManualActionModalProps> = ({
   const mutation = useMutation({
     mutationFn: (payload: ManualOutArgsUpdatePayload) =>
       postStepActionResult(payload),
-    onSuccess: async () => {
+    onSuccess: (_, payload) => {
       toast.success("Action submitted");
       queryClient.removeQueries({
-        queryKey: ["manual", executionId, activeStep?.step_id],
+        queryKey: manualQueries.step(payload.execution_id, payload.step_id)
+          .queryKey,
       });
-      void queryClient.invalidateQueries({ queryKey: ["monitoring"] });
+      void queryClient.invalidateQueries({
+        queryKey: reporterQueries.list().queryKey,
+      });
       if (onSuccess) {
         onSuccess();
       }
