@@ -15,9 +15,3 @@ export type Uptime = {
   milliseconds: number;
   since: ISODateString;
 };
-
-export type ApiResponse<T> = {
-  data: T;
-  error?: ErrorResponse;
-  status?: number;
-};
