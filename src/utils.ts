@@ -33,6 +33,15 @@ export const PATHS = {
   NOT_FOUND: "/are-you-lost",
 };
 
+export const playbookDetailPath = (id: string) =>
+  PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", encodeURIComponent(id));
+
+export const playbookEditJsonPath = (id: string) =>
+  PATHS.PLAYBOOKS.EDIT_JSON.replace(":playbookId", encodeURIComponent(id));
+
+export const executionDetailPath = (id: string) =>
+  PATHS.MONITORING.DETAIL.replace(":executionId", encodeURIComponent(id));
+
 // Sorters
 
 /**

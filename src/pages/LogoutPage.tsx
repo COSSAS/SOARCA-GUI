@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import toast from "react-hot-toast";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import styled from "styled-components";
 
 import { beginSignOut, isSigningOut } from "@/auth/oidc";
-import { CenteredCardContent, Spinner } from "@/components";
+import { PageSpinner } from "@/components/Spinner";
 import { PATHS } from "@/utils";
 
 /**
@@ -45,13 +44,5 @@ export const LogoutPage: React.FC = () => {
   }, []);
 
   if (!requested) return <Navigate to={PATHS.BASE} replace />;
-  return (
-    <FullPage>
-      <Spinner />
-    </FullPage>
-  );
+  return <PageSpinner />;
 };
-
-const FullPage = styled(CenteredCardContent)`
-  min-height: 100vh;
-`;

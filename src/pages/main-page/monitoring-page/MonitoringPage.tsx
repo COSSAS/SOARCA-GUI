@@ -18,7 +18,7 @@ import {
   Icon,
   Notice,
   QueryError,
-  Spinner,
+  PageSpinner,
   TableInset,
   TablePage,
   TableToolbar,
@@ -35,7 +35,7 @@ import {
   formatDateTime,
   formatDuration,
   parseDate,
-  PATHS,
+  executionDetailPath,
 } from "@/utils";
 
 interface PlaybookRow {
@@ -103,6 +103,7 @@ const columns: ColumnDef<PlaybookRow>[] = [
 export const MonitoringPage: React.FC = () => {
   const navigate = useNavigate();
   const query = useQuery(reporterQueries.list());
+  if (query.isLoading) return <PageSpinner />;
   const rows = (query.data ?? []).map(toRow);
 
   return (
@@ -118,9 +119,7 @@ export const MonitoringPage: React.FC = () => {
             retrying={query.isFetching}
           />
         )}
-        {query.isLoading ? (
-          <Spinner $size={ThemeSize.Medium} />
-        ) : query.isLoadingError ? (
+        {query.isLoadingError ? (
           <QueryError query={query} fallback="Could not load executions" />
         ) : (
           <DataTable
@@ -131,14 +130,7 @@ export const MonitoringPage: React.FC = () => {
             initialSorting={[{ id: "started", desc: true }]}
             getRowId={(r) => r.id}
             minWidth={760}
-            onRowClick={(r) =>
-              navigate(
-                PATHS.MONITORING.DETAIL.replace(
-                  ":executionId",
-                  encodeURIComponent(r.id),
-                ),
-              )
-            }
+            onRowClick={(r) => navigate(executionDetailPath(r.id))}
           />
         )}
       </TableInset>

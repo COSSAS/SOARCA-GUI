@@ -2,14 +2,26 @@ import { describe, expect, test } from "vitest";
 import {
   computeDurationMs,
   decodeBase64,
+  executionDetailPath,
   formatDateTime,
   formatDuration,
   parseDate,
+  playbookDetailPath,
+  playbookEditJsonPath,
   sortByNumber,
   sortByString,
 } from "./utils";
 
 describe("General application utility functions", () => {
+  test("keeps raw IDs in one path segment without double encoding", () => {
+    const id = "a/b ?#%";
+    expect(playbookDetailPath(id)).toBe("/playbooks/a%2Fb%20%3F%23%25");
+    expect(playbookEditJsonPath(id)).toBe(
+      "/playbooks/a%2Fb%20%3F%23%25/edit-json",
+    );
+    expect(executionDetailPath(id)).toBe("/monitoring/a%2Fb%20%3F%23%25");
+  });
+
   test("sortByString sorts an array of objects by a string key", () => {
     const dataAsc = [{ name: "banana" }, { name: "Apple" }, { name: "cherry" }];
     const sortedAsc = sortByString(dataAsc, (item) => item.name, true);

@@ -1,37 +1,4 @@
-import { matchPath } from "react-router";
-
-import { Permissions } from "@/auth/permissions";
-import { parseDate, PATHS } from "@/utils";
-
-/** Read-only sample tabs share the playbook reader audience. */
-export const RESOURCE_TABS = [
-  {
-    path: PATHS.VARIABLES,
-    label: "Variables",
-    permission: Permissions.PlaybookRead,
-  },
-  {
-    path: PATHS.SECRETS,
-    label: "Secrets",
-    permission: Permissions.PlaybookRead,
-  },
-  {
-    path: PATHS.AUTHENTICATION_INFO,
-    label: "Authentication",
-    permission: Permissions.PlaybookRead,
-  },
-  {
-    path: PATHS.TARGETS,
-    label: "Targets",
-    permission: Permissions.PlaybookRead,
-  },
-] as const;
-
-export const resourceTabAt = (pathname: string) =>
-  RESOURCE_TABS.find((tab) => matchPath(tab.path, pathname));
-
-/** Allowed secret and variable names, from the SOARCA API design. */
-export const NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,127}$/;
+import { parseDate } from "@/utils";
 
 /** `identity--8a3e0f52-...` becomes `8a3e0f52`, enough to tell users apart. */
 export const shortIdentity = (identity: string) =>

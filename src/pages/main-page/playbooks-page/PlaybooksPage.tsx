@@ -17,13 +17,12 @@ import {
   Icon,
   Input,
   QueryError,
-  Spinner,
+  PageSpinner,
   Text,
-  ThemeSize,
   ThemeVariant,
 } from "@/components";
 import { Playbook, Step } from "@/types";
-import { PATHS, sortByString } from "@/utils";
+import { PATHS, playbookDetailPath, sortByString } from "@/utils";
 
 import { PlaybookActionsMenu } from "./PlaybookActionsMenu";
 import {
@@ -152,16 +151,11 @@ export const PlaybooksPage: React.FC = () => {
   );
 
   const handlePlaybookClick = (playbookId: string) => {
-    navigate(PATHS.PLAYBOOKS.DETAIL.replace(":playbookId", playbookId));
+    navigate(playbookDetailPath(playbookId));
   };
 
   const renderBody = () => {
-    if (query.isLoading)
-      return (
-        <CenteredCardContent>
-          <Spinner $size={ThemeSize.Medium} />
-        </CenteredCardContent>
-      );
+    if (query.isLoading) return <PageSpinner />;
     if (query.isLoadingError)
       return (
         <CenteredCardContent>

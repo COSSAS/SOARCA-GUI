@@ -137,3 +137,13 @@ export const Spinner: React.FC<SpinnerProps> = ({
     </CenteredSpinner>
   );
 };
+
+// Keep the same center as the shell, route and initial data load in turn.
+export const PageSpinner = styled(Spinner).attrs({
+  role: "status",
+  "aria-label": "Loading page",
+})`
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+`;

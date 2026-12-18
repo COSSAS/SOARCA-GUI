@@ -1,4 +1,4 @@
-import { Text } from "@/components";
+import { Text } from "@/components/Typography";
 import styled from "styled-components";
 
 interface PlaceholderPageProps {

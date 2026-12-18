@@ -14,7 +14,6 @@ import {
   CardContainer,
   CardHeader,
   CardTitle,
-  CenteredCardContent,
   DetailsGrid,
   DetailsItem,
   DetailsValue,
@@ -25,7 +24,7 @@ import {
   Notice,
   QueryError,
   Spacer,
-  Spinner,
+  PageSpinner,
   Tabs,
   TabsProvider,
   Text,
@@ -54,18 +53,13 @@ const TABS = { timeline: "timeline", detailed: "detailed" } as const;
 export const ExecutionDetailPage: React.FC = () => {
   const { executionId } = useParams();
   const query = useQuery(reporterQueries.detail(executionId));
+  if (query.isLoading) return <PageSpinner />;
 
   const { data: report, refetch } = query;
   const steps = Object.values(report?.step_results || {});
   const status = getPlaybookStatusFromSoarcaStatus(report?.status);
 
   const renderBody = () => {
-    if (query.isLoading)
-      return (
-        <CenteredCardContent>
-          <Spinner $size={ThemeSize.Medium} />
-        </CenteredCardContent>
-      );
     if (query.isLoadingError)
       return (
         <QueryError query={query} fallback="Could not load execution report" />

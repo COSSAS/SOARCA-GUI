@@ -9,7 +9,7 @@ import soarcaBackground from "@/assets/soarca-background.jpg";
 import logoDark from "@/assets/soarca-logo-cropped-dark.svg";
 import logo from "@/assets/soarca-logo-cropped.svg";
 import { useAuth, type AuthState } from "@/auth/AuthContext";
-import { AuthStatus, NoAccess } from "@/auth/AuthGate";
+import { AuthError, NoAccess } from "@/auth/AuthGate";
 import { authQueries } from "@/auth/authQueries";
 import {
   providerIcons,
@@ -19,28 +19,23 @@ import {
 import { signIn } from "@/auth/oidc";
 import { finishSignIn } from "@/auth/session";
 
-import {
-  Button,
-  ButtonIndicator,
-  FormContainer,
-  Icon,
-  ImageContainer,
-  NotificationCard,
-  PageContainer,
-  Spacer,
-  Spinner,
-  Text,
-  ThemeVariant,
-} from "@/components";
+import { Button, ButtonIndicator } from "@/components/Button";
+import { PageContainer } from "@/components/Containers";
+import { FormContainer } from "@/components/Form";
+import { Icon } from "@/components/Icon";
+import { NotificationCard } from "@/components/NotificationCard";
+import { Spacer } from "@/components/Spacer";
+import { PageSpinner } from "@/components/Spinner";
+import { ImageContainer, Text } from "@/components/Typography";
+import { ThemeVariant } from "@/components/utils";
 import { useThemeMode } from "@/theme";
 import type { SignInProvider } from "@/types";
 import { PATHS } from "@/utils";
 
 type LoginView =
-  | "callback"
-  | "session"
+  | "loading"
+  | "sessionError"
   | "noAccess"
-  | "loadingProviders"
   | "configError"
   | "providers";
 
@@ -49,11 +44,11 @@ function loginView(
   auth: AuthState,
   config: { data?: unknown; isError: boolean },
 ): LoginView {
-  if (isCallback) return "callback";
-  if (auth.isLoading || auth.isError) return "session";
+  if (isCallback || auth.isLoading) return "loading";
+  if (auth.isError) return "sessionError";
   if (auth.noAccess) return "noAccess";
   if (config.data) return "providers";
-  return config.isError ? "configError" : "loadingProviders";
+  return config.isError ? "configError" : "loading";
 }
 
 export const LoginPage: React.FC = () => {
@@ -114,6 +109,7 @@ export const LoginPage: React.FC = () => {
   }
 
   const view = loginView(isCallback, auth, config);
+  if (view === "loading") return <PageSpinner />;
 
   const withNotices = (content: ReactNode) => (
     <FormContainer>
@@ -133,14 +129,10 @@ export const LoginPage: React.FC = () => {
 
   const renderBody = () => {
     switch (view) {
-      case "callback":
-        return <CenteredSpinner />;
-      case "session":
-        return <AuthStatus />;
+      case "sessionError":
+        return <AuthError />;
       case "noAccess":
         return <NoAccess />;
-      case "loadingProviders":
-        return <CenteredSpinner />;
       case "configError":
         return withNotices(
           <NotificationCard $variant={ThemeVariant.Error}>
@@ -233,10 +225,6 @@ const ProviderOptions = styled.div`
   display: grid;
   align-items: center;
   min-height: 2.125rem;
-`;
-
-const CenteredSpinner = styled(Spinner)`
-  justify-self: center;
 `;
 
 const ProviderButton = styled(Button)`

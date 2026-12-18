@@ -7,7 +7,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Outlet } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { ThemeProvider } from "styled-components";
 import {
   afterAll,
@@ -20,12 +20,16 @@ import {
   vi,
 } from "vitest";
 
-import App from "@/App";
+import { routes } from "@/App";
 import { AuthContext } from "@/auth/AuthContext";
 import { Permissions, type Permission } from "@/auth/permissions";
 import { theme } from "@/theme";
 
-import { RESOURCE_TABS } from "./utils";
+import { RESOURCE_TABS } from "../resourceTabs";
+
+vi.mock("@/auth/AuthProvider", () => ({
+  AuthProvider: ({ children }: React.PropsWithChildren) => children,
+}));
 
 vi.mock("@/pages/main-page/MainPage", () => ({
   MainPage: () => <Outlet />,
@@ -34,12 +38,13 @@ vi.mock("@/pages/main-page/MainPage", () => ({
 
 const fetch = vi.fn();
 
-function renderStore(
+async function renderStore(
   path: string,
   permissions: Permission[] = [Permissions.PlaybookRead],
   anonymous = false,
 ) {
-  return render(
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -62,19 +67,25 @@ function renderStore(
             retry: vi.fn(),
           }}
         >
-          <MemoryRouter initialEntries={[path]}>
-            <App />
-          </MemoryRouter>
+          <RouterProvider router={router} />
         </AuthContext>
       </ThemeProvider>
     </QueryClientProvider>,
   );
+  await screen.findByText(/Preview only|Access denied/, {}, { timeout: 5000 });
 }
 
 const originalShowModal = HTMLDialogElement.prototype.showModal;
 const originalClose = HTMLDialogElement.prototype.close;
 
-beforeAll(() => {
+beforeAll(async () => {
+  // Keep the first test independent of Vitest's cold transform of the lazy pages.
+  await Promise.all([
+    import("./StorePage"),
+    import("./VariablesPage"),
+    import("./SecretsPage"),
+    import("./CacaoResourcesPage"),
+  ]);
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -108,8 +119,8 @@ describe("read-only sample Resources", () => {
     ["/targets", "Targets"],
   ])(
     "shows %s to playbook readers without resource permissions or API requests",
-    (path, table) => {
-      renderStore(path);
+    async (path, table) => {
+      await renderStore(path);
       expect(screen.getByRole("table", { name: table })).toBeTruthy();
       expect(screen.getAllByRole("link")).toHaveLength(4);
       expect(screen.getByRole("alert").textContent).toContain(
@@ -130,15 +141,15 @@ describe("read-only sample Resources", () => {
 
   it.each(RESOURCE_TABS)(
     "allows anonymous mode to open $label without resource permissions",
-    ({ path, label }) => {
-      renderStore(path, [], true);
+    async ({ path, label }) => {
+      await renderStore(path, [], true);
       expect(screen.getByRole("table", { name: label })).toBeTruthy();
       expect(fetch).not.toHaveBeenCalled();
     },
   );
 
-  it("denies signed-in users who cannot read playbooks", () => {
-    renderStore("/variables", [Permissions.VariableRead]);
+  it("denies signed-in users who cannot read playbooks", async () => {
+    await renderStore("/variables", [Permissions.VariableRead]);
     expect(screen.getByText("Access denied")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
@@ -146,8 +157,8 @@ describe("read-only sample Resources", () => {
 
   it.each(RESOURCE_TABS)(
     "never exposes write actions on $label even with all backend permissions",
-    ({ path }) => {
-      renderStore(path, Object.values(Permissions));
+    async ({ path }) => {
+      await renderStore(path, Object.values(Permissions));
       expect(
         screen.queryByRole("button", { name: /^(New|Edit|Delete|Restore)/ }),
       ).toBeNull();
@@ -155,8 +166,8 @@ describe("read-only sample Resources", () => {
     },
   );
 
-  it("keeps variable search, sorting, reveal and read-only history usable", () => {
-    renderStore("/variables");
+  it("keeps variable search, sorting, reveal and read-only history usable", async () => {
+    await renderStore("/variables");
     const table = screen.getByRole("table", { name: "Variables" });
     expect(within(table).getAllByRole("row")[1].textContent).toContain(
       "api-timeout",
@@ -187,8 +198,8 @@ describe("read-only sample Resources", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("shows secret history without exposing secret values or contacting a backend", () => {
-    renderStore("/secrets");
+  it("shows secret history without exposing secret values or contacting a backend", async () => {
+    await renderStore("/secrets");
     fireEvent.click(
       screen.getByRole("button", { name: "View history of fw-api-password" }),
     );
@@ -201,8 +212,8 @@ describe("read-only sample Resources", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("shows a target's sample authentication name without resource permissions or requests", () => {
-    renderStore("/targets");
+  it("shows a target's sample authentication name without resource permissions or requests", async () => {
+    await renderStore("/targets");
     fireEvent.click(
       screen.getByRole("button", { name: "Show perimeter-firewall" }),
     );
@@ -216,8 +227,8 @@ describe("read-only sample Resources", () => {
     ["/authentication-info", "firewall-api", "View authentication"],
   ])(
     "opens sample details on %s without loading mappings or allowing edits",
-    (path, name, title) => {
-      renderStore(path, Object.values(Permissions));
+    async (path, name, title) => {
+      await renderStore(path, Object.values(Permissions));
       fireEvent.click(screen.getByRole("button", { name: `Show ${name}` }));
       const dialog = screen.getByRole("dialog", { name: title });
       expect(within(dialog).getByText(name)).toBeTruthy();

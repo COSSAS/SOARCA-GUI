@@ -1,6 +1,8 @@
 import { useId } from "react";
 
-import { DetailsItem, FormLabel, RadioGroup } from "@/components";
+import { DetailsItem } from "@/components/Details";
+import { FormLabel } from "@/components/Form";
+import { RadioGroup } from "@/components/RadioGroup";
 import { useThemeMode, type ThemeMode } from "@/theme";
 
 const options: { label: string; value: ThemeMode }[] = [

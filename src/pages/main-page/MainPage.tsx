@@ -22,12 +22,11 @@ import { Permissions, type Permission } from "@/auth/permissions";
 import type { SessionUser } from "@/types";
 import { PATHS } from "@/utils";
 
+import { Button, ButtonIndicator } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { Popover } from "@/components/Popover";
 import {
-  Button,
-  ButtonIndicator,
-  Icon,
   NavItem,
-  Popover,
   Sidebar,
   SidebarBottom,
   SidebarFooter,
@@ -38,8 +37,8 @@ import {
   SidebarLogo,
   SidebarLogos,
   SidebarNav,
-  ThemeVariant,
-} from "@/components";
+} from "@/components/Sidebar";
+import { ThemeVariant } from "@/components/utils";
 
 import { useThemeMode } from "@/theme/ThemeModeContext";
 import {
@@ -56,7 +55,7 @@ import {
 } from "./MainPage.styles";
 import { AccountDetails } from "./AccountDetails";
 import { StatusIndicator } from "./StatusIndicator";
-import { RESOURCE_TABS } from "./store-pages/utils";
+import { RESOURCE_TABS } from "./resourceTabs";
 import { ThemeModeControl } from "./ThemeModeControl";
 
 interface NavRoute {

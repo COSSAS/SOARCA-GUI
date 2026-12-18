@@ -1,4 +1,5 @@
-import { DetailsItem, DetailsValue, FormLabel } from "@/components";
+import { DetailsItem, DetailsValue } from "@/components/Details";
+import { FormLabel } from "@/components/Form";
 import type { SessionUser } from "@/types";
 
 interface AccountDetailsProps {

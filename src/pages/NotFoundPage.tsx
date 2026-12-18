@@ -2,7 +2,10 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 
 import soarcaBackground from "@/assets/soarca-background.jpg";
-import { Button, Icon, PageContainer, ThemeVariant } from "@/components";
+import { Button } from "@/components/Button";
+import { PageContainer } from "@/components/Containers";
+import { Icon } from "@/components/Icon";
+import { ThemeVariant } from "@/components/utils";
 import { PATHS } from "@/utils";
 import styled from "styled-components";
 

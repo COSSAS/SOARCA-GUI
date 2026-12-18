@@ -12,7 +12,7 @@ import { STORED_RESOURCES_AVAILABLE } from "@/auth/permissions";
 import { getExternalVariables } from "@/cacaoResources";
 import { ConfirmDialog, ThemeVariant } from "@/components";
 import type { Execution, Playbook } from "@/types";
-import { PATHS } from "@/utils";
+import { executionDetailPath, PATHS } from "@/utils";
 
 import { RunPlaybookModal } from "./playbook-detail-page/RunPlaybookModal";
 
@@ -42,7 +42,7 @@ export const usePlaybookActions = (
   const navigateToExecution = (data: Execution) => {
     navigate(
       data?.execution_id
-        ? PATHS.MONITORING.DETAIL.replace(":executionId", data.execution_id)
+        ? executionDetailPath(data.execution_id)
         : PATHS.MONITORING.BASE,
     );
   };
