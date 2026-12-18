@@ -1,4 +1,4 @@
-import type { Field } from "../model/specs";
+import type { EntryListField, ValueField } from "../model/specs";
 
 export type Entry = Record<string, unknown>;
 type EntryPair = [id: string, entry: Entry];
@@ -25,7 +25,7 @@ export const writeEntries = (pairs: EntryPair[], isList: boolean): unknown =>
   isList ? pairs.map(([, entry]) => entry) : Object.fromEntries(pairs);
 
 /** Variables are keyed by their name. Agents, targets and authentication by a generated id. */
-export const isVariableField = (field: Field) =>
+export const isVariableField = (field: EntryListField) =>
   field.newEntry?.id === "variable";
 
 export const variableId = (name: string) =>
@@ -34,18 +34,18 @@ export const variableId = (name: string) =>
     .replace(/^_+|_+$/g, "")
     .replace(/\s+/g, "_")}__`;
 
-/** CACAO ids start with the object type, which the user may change before saving. */
-export const generatedEntryId = (field: Field, entry: Entry) =>
+/** CACAO ids start with the object type, which the user may change before adding it. */
+export const generatedEntryId = (field: EntryListField, entry: Entry) =>
   `${getEntryType(entry) ?? field.newEntry?.defaults.type}--${crypto.randomUUID()}`;
 
-export const getItemLabel = (field: Field) =>
+export const getItemLabel = (field: EntryListField) =>
   field.itemLabel ?? field.label.toLowerCase();
 
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
 export const getEntryTitle = (
-  field: Field,
+  field: EntryListField,
   [id, entry]: EntryPair,
   index: number,
 ) => {
@@ -61,7 +61,7 @@ export const getEntryType = (entry: Entry) =>
   typeof entry.type === "string" ? entry.type : undefined;
 
 /** The fields that apply to the entry's type. */
-export const getVisibleFields = (fields: Field[], entry: Entry) => {
+export const getVisibleFields = (fields: ValueField[], entry: Entry) => {
   const type = getEntryType(entry);
   return fields.filter(
     (field) => !field.forTypes || (!!type && field.forTypes.includes(type)),

@@ -198,7 +198,7 @@ describe("ExternalVariables", () => {
       screen.getByRole("button", { name: "Edit external variable __host__" }),
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "Constant" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const action = change.mock.calls[0][0] as WorkspaceChange;
     expect(
       action.playbook?.(playbook).playbook_variables?.__host__.constant,
@@ -413,7 +413,101 @@ describe("ExternalVariables", () => {
     });
   });
 
-  it("clears the mapped source when External is unchecked on save", () => {
+  it("applies an existing source without creating a resource or replacing the declaration", async () => {
+    vi.mocked(store.getVariables).mockResolvedValue([]);
+    vi.mocked(store.getSecrets).mockResolvedValue([
+      {
+        name: "webhook",
+        kind: "url",
+        description: "",
+        version: 1,
+        oldest_version: 1,
+        created: "2026-01-01",
+        modified: "2026-01-01",
+      },
+    ]);
+    vi.mocked(store.getSecretVersions).mockResolvedValue([]);
+    const change = vi.fn();
+    renderEditor(
+      {
+        ...createEmptyPlaybook("cacao-2.0"),
+        playbook_variables: { __url__: { type: "string", external: true } },
+      },
+      {},
+      true,
+      change,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose source for __url__" }),
+    );
+    fireEvent.keyDown(
+      screen.getByRole("combobox", { name: "Variable or secret" }),
+      {
+        key: "ArrowDown",
+      },
+    );
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Secret: webhook" }),
+    );
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    const action = change.mock.calls[0][0] as WorkspaceChange;
+    expect(action.playbook).toBeUndefined();
+    expect(action.bindings?.({})).toEqual({ __url__: { secret: "webhook" } });
+    expect(store.createVariable).not.toHaveBeenCalled();
+  });
+
+  it("applies a new stored variable only after creation succeeds", async () => {
+    vi.mocked(store.getVariables).mockResolvedValue([]);
+    vi.mocked(store.getSecrets).mockResolvedValue([]);
+    vi.mocked(store.createVariable)
+      .mockRejectedValueOnce(new Error("Variable could not be created"))
+      .mockResolvedValueOnce({
+        name: "fw-user",
+        type: "string",
+        value: "example",
+        description: "",
+        version: 1,
+        oldest_version: 1,
+        created: "2026-01-01",
+        created_by: "identity--1",
+        modified: "2026-01-01",
+        modified_by: "identity--1",
+      });
+    const playbook = createEmptyPlaybook("cacao-2.0");
+    const change = vi.fn();
+    renderEditor(playbook, {}, true, change);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add stored variable or secret" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create stored variable" }),
+    );
+    const form = within(screen.getByRole("dialog", { name: "New variable" }));
+    fireEvent.change(form.getByRole("textbox", { name: "Name" }), {
+      target: { value: "fw-user" },
+    });
+    fireEvent.change(form.getByRole("textbox", { name: "Value" }), {
+      target: { value: "example" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Create" }));
+    expect(await form.findByText("Variable could not be created")).toBeTruthy();
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(form.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(change).toHaveBeenCalledOnce());
+    const action = change.mock.calls[0][0] as WorkspaceChange;
+    expect(action.playbook?.(playbook).playbook_variables?.__fw_user__).toEqual(
+      {
+        type: "string",
+        external: true,
+      },
+    );
+    expect(action.bindings?.({})).toEqual({
+      __fw_user__: { variable: "fw-user" },
+    });
+  });
+
+  it("clears the mapped source when External is unchecked and applied", () => {
     const change = vi.fn();
     const playbook: Playbook = {
       ...createEmptyPlaybook("cacao-2.0"),
@@ -429,7 +523,7 @@ describe("ExternalVariables", () => {
       screen.getByRole("button", { name: "Edit external variable __token__" }),
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "External" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     const action = change.mock.calls[0][0] as WorkspaceChange;
     expect(action.bindings?.({ __token__: { secret: "api-token" } })).toEqual(
       {},

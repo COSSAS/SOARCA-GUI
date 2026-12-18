@@ -53,10 +53,9 @@ export type FieldKind =
   /** HTTP headers, e.g. `{ Accept: ["application/json"] }`. */
   | "headers";
 
-export type Field = {
+type FieldBase = {
   key: string;
   label: string;
-  kind: FieldKind;
   section?: string;
   required?: boolean;
   /** Required only when the `type` of the same entry is one of these. */
@@ -76,8 +75,17 @@ export type Field = {
   vocabulary?: string[];
   /** Where the options come from. Only these options can be picked. */
   source?: ReferenceSource;
+};
+
+export type ValueField = FieldBase & {
+  kind: Exclude<FieldKind, "entries" | "items">;
+  entry?: never;
+};
+
+export type EntryListField = FieldBase & {
+  kind: "entries" | "items";
   /** Fields of one entry for `entries` and `items`. Other entry fields use a JSON editor. */
-  entry?: Field[];
+  entry: ValueField[];
   /** Name of one entry in buttons and titles, e.g. "agent". */
   itemLabel?: string;
   /** Entry field that names an entry without a `name`, e.g. a command's text. */
@@ -92,6 +100,8 @@ export type Field = {
     defaults: Record<string, unknown>;
   };
 };
+
+export type Field = ValueField | EntryListField;
 
 export const STEP_TABS = [
   "overview",

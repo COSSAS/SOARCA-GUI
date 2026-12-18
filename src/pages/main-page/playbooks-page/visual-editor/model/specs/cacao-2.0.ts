@@ -17,9 +17,9 @@ import {
 } from "@/cacaoResources";
 import { ThemeVariant } from "@/components/utils";
 
-import type { CacaoSpec, Field, StepField } from "./types";
+import type { CacaoSpec, StepField, ValueField } from "./types";
 
-const variableEntry: Field[] = [
+const variableEntry: ValueField[] = [
   {
     key: "type",
     label: "Type",
@@ -53,7 +53,7 @@ const argList = (key: "in_args" | "out_args", label: string): StepField => ({
   tab: "variables",
 });
 
-const agentEntry: Field[] = [
+const agentEntry: ValueField[] = [
   {
     key: "name",
     label: "Capability",
@@ -71,7 +71,7 @@ const agentEntry: Field[] = [
   { key: "description", label: "Description", kind: "text" },
 ];
 
-const targetEntry: Field[] = [
+const targetEntry: ValueField[] = [
   { key: "name", label: "Name", kind: "text", required: true },
   {
     key: "type",

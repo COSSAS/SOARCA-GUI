@@ -13,8 +13,8 @@ import {
 import { STEP_TABS, type CacaoSpec, type PanelTab } from "../model/specs";
 import { getVariableUse } from "../model/variableUse";
 import { Hint, SpecBadgeRow } from "./Panel.styles";
+import { InfoPopover } from "./InfoPopover";
 import {
-  InfoPopover,
   InfoRow,
   OtherFields,
   Section,

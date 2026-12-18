@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
+import { FormGroup, RequiredMark } from "@/components";
 import { validateVariableName } from "../model/resourceNames";
-import type { Field } from "../model/specs";
+import type { EntryListField } from "../model/specs";
 import {
   generatedEntryId,
   getEntryTitle,
@@ -20,7 +21,8 @@ import {
   RowActions,
   type EntryColumn,
 } from "./EntryTable";
-import { useReferenceOptions } from "./panelForm";
+import { FieldMessage } from "./Panel.styles";
+import { usePanelForm, usePanelIssue, useReferenceOptions } from "./panelForm";
 import { StoredResourceButton } from "./StoredResourcePicker";
 
 type Row = { id: string; entry: Entry; title: string };
@@ -30,8 +32,8 @@ const showValue = (value: unknown) =>
     ? value
     : JSON.stringify(value);
 
-const columnsFor = (field: Field): EntryColumn<Row>[] => {
-  const titleField = field.entry?.find((entry) => entry.key === field.titleKey);
+const columnsFor = (field: EntryListField): EntryColumn<Row>[] => {
+  const titleField = field.entry.find((entry) => entry.key === field.titleKey);
   const name: EntryColumn<Row> = {
     header: titleField?.label ?? "Name",
     look: titleField?.code ? "code" : undefined,
@@ -44,7 +46,7 @@ const columnsFor = (field: Field): EntryColumn<Row>[] => {
     render: (row) => getEntryType(row.entry),
   };
   if (!isVariableField(field))
-    return field.entry?.some((entry) => entry.key === "type")
+    return field.entry.some((entry) => entry.key === "type")
       ? [name, type]
       : [name];
   return [
@@ -59,15 +61,8 @@ const columnsFor = (field: Field): EntryColumn<Row>[] => {
 };
 
 type EntryListEditorProps = {
-  field: Field;
+  field: EntryListField;
   value: unknown;
-  path: string;
-  /** Id of the list's title. */
-  labelId: string;
-  /** Rows can still be opened, but not added, edited or removed. */
-  readOnly: boolean;
-  /** The list's title, with its required mark. */
-  title: React.ReactNode;
   onChange: (value: unknown) => void;
 };
 
@@ -78,17 +73,17 @@ type EntryListEditorProps = {
 export const EntryListEditor: React.FC<EntryListEditorProps> = ({
   field,
   value,
-  path,
-  labelId,
-  readOnly,
-  title,
   onChange,
 }) => {
+  const labelId = useId();
+  const { readOnly } = usePanelForm();
+  const path = field.key;
+  const issue = usePanelIssue(path);
   // The open entry's id, or "" for a new entry.
   const [openId, setOpenId] = useState<string>();
   const isList = field.kind === "items";
   const pairs = readEntries(value, isList);
-  const fields = field.entry ?? [];
+  const fields = field.entry;
   const itemLabel = getItemLabel(field);
   const isVariable = isVariableField(field);
   const rows: Row[] = pairs.map(([id, entry], index) => ({
@@ -104,7 +99,7 @@ export const EntryListEditor: React.FC<EntryListEditorProps> = ({
   const firstType = useReferenceOptions(typeSource)[0]?.value;
   const open = rows.find((row) => row.id === openId);
 
-  const save = (entry: Entry, name?: string) => {
+  const apply = (entry: Entry, name?: string) => {
     const id = open
       ? open.id
       : isList
@@ -133,7 +128,7 @@ export const EntryListEditor: React.FC<EntryListEditorProps> = ({
   };
 
   return (
-    <>
+    <FormGroup data-invalid={issue?.blocking || undefined}>
       <ListHeading
         id={labelId}
         itemLabel={itemLabel}
@@ -143,7 +138,8 @@ export const EntryListEditor: React.FC<EntryListEditorProps> = ({
           field.stored && <StoredResourceButton kind={field.stored} />
         }
       >
-        {title}
+        {field.label}
+        {!readOnly && field.required && <RequiredMark />}
       </ListHeading>
       <EntryTable
         labelId={labelId}
@@ -195,11 +191,14 @@ export const EntryListEditor: React.FC<EntryListEditorProps> = ({
                 }
               : undefined
           }
-          saveLabel={open ? undefined : "Add"}
-          onSave={open && readOnly ? undefined : save}
+          actionLabel={open ? "Apply" : "Add"}
+          onApply={readOnly ? undefined : apply}
           onClose={() => setOpenId(undefined)}
         />
       )}
-    </>
+      {issue && (
+        <FieldMessage $blocking={issue.blocking}>{issue.message}</FieldMessage>
+      )}
+    </FormGroup>
   );
 };

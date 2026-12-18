@@ -19,11 +19,11 @@ type HeaderRow = { name: string; index: number; value: string };
 
 const HeaderModal = ({
   row,
-  onSave,
+  onApply,
   onClose,
 }: {
   row?: HeaderRow;
-  onSave: (name: string, value: string) => void;
+  onApply: (name: string, value: string) => void;
   onClose: () => void;
 }) => {
   const nameId = useId();
@@ -32,15 +32,15 @@ const HeaderModal = ({
   const [value, setValue] = useState(row?.value ?? "");
   const [submitted, setSubmitted] = useState(false);
   const title = row ? "Edit header" : "New header";
-  const save = () => {
+  const apply = () => {
     setSubmitted(true);
     if (!name.trim()) return;
-    onSave(name.trim(), value);
+    onApply(name.trim(), value);
   };
   const enter: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      save();
+      apply();
     }
   };
 
@@ -90,8 +90,8 @@ const HeaderModal = ({
         >
           Cancel
         </Button>
-        <Button type="button" $variant={ThemeVariant.Primary} onClick={save}>
-          {row ? "Save" : "Add"}
+        <Button type="button" $variant={ThemeVariant.Primary} onClick={apply}>
+          {row ? "Apply" : "Add"}
         </Button>
       </Modal.Footer>
     </Modal>
@@ -186,7 +186,7 @@ export const HeadersEditor = ({
       {open && (
         <HeaderModal
           row={open === "new" ? undefined : open}
-          onSave={(name, headerValue) => {
+          onApply={(name, headerValue) => {
             write(open === "new" ? undefined : open, name, headerValue);
             setOpen(undefined);
           }}

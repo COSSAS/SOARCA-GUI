@@ -3,7 +3,7 @@ import { useId } from "react";
 import { CodeEditor, FormGroup, FormLabel } from "@/components";
 
 import { FieldMessage, SectionHeading } from "./Panel.styles";
-import { InfoPopover } from "./panelSections";
+import { InfoPopover } from "./InfoPopover";
 import { usePanelForm } from "./panelForm";
 
 type JsonFieldsEditorProps = {

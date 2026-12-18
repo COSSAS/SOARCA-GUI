@@ -13,8 +13,7 @@ import {
 import { ADDRESS_TYPES } from "@/cacaoResources";
 
 import { isRequired } from "../model/rules";
-import type { Field, ReferenceSource } from "../model/specs";
-import { EntryListEditor } from "./EntryListEditor";
+import type { ReferenceSource, ValueField } from "../model/specs";
 import {
   formatFieldValue,
   toOptions,
@@ -29,7 +28,7 @@ import { AddressRow, CodeFont, FieldMessage, TextArea } from "./Panel.styles";
 import { usePanelForm, usePanelIssue, useReferenceOptions } from "./panelForm";
 
 type FieldInputProps = {
-  field: Field;
+  field: ValueField;
   value: unknown;
   /** Path from the step or playbook, matching `Issue.field`. */
   path: string;
@@ -283,18 +282,6 @@ export const FieldInput: React.FC<FieldInputProps> = (props) => {
         title={field.label}
         value={value}
         readOnly={readOnly}
-        onChange={onChange}
-      />
-    );
-  } else if (field.kind === "entries" || field.kind === "items") {
-    body = (
-      <EntryListEditor
-        field={field}
-        value={value}
-        path={path}
-        labelId={labelId}
-        readOnly={readOnly}
-        title={titleWithRequired}
         onChange={onChange}
       />
     );

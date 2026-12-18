@@ -16,7 +16,7 @@ import { decodeBase64 } from "@/utils";
 
 import { getExtraFields, setExtraFields, setField } from "../model/fields";
 import { getFieldIssues, isRequired } from "../model/rules";
-import type { Field } from "../model/specs";
+import type { ValueField } from "../model/specs";
 import { getEntryType, getVisibleFields, type Entry } from "./entryModel";
 import { formatFieldValue } from "./fieldValues";
 import { FieldInput } from "./FieldInput";
@@ -28,7 +28,7 @@ import { StoredObjectInfo } from "./StoredObjectInfo";
 
 type EntryModalProps = {
   title: string;
-  fields: Field[];
+  fields: ValueField[];
   entry: Entry;
   /** Path of the entry in the playbook or step, e.g. "agent_definitions.soarca--1". */
   path: string;
@@ -38,8 +38,8 @@ type EntryModalProps = {
     validate: (id: string) => string | undefined;
   };
   /** Without it the modal only shows the entry. */
-  onSave?: (entry: Entry, id?: string) => void;
-  saveLabel?: string;
+  onApply?: (entry: Entry, id?: string) => void;
+  actionLabel: "Apply" | "Add";
   stored?: { kind: CacaoResourceKind; id: string };
   onClose: () => void;
 };
@@ -49,15 +49,15 @@ const B64_FALLBACKS: Partial<Record<string, string>> = {
   content: "content_b64",
 };
 
-/** Shows one entry, or edits a copy of it that only reaches the draft on save. */
+/** Shows one entry, or edits a copy until the user applies it to the draft. */
 export const EntryModal: React.FC<EntryModalProps> = ({
   title,
   fields,
   entry,
   path,
   name,
-  onSave,
-  saveLabel = "Save",
+  onApply,
+  actionLabel,
   stored,
   onClose,
 }) => {
@@ -68,7 +68,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const [draft, setDraft] = useState(entry);
   const [nameText, setNameText] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const readOnly = !onSave;
+  const readOnly = !onApply;
   const visibleFields = getVisibleFields(fields, draft);
   const ownedKeys = visibleFields.map((field) => field.key);
   const otherFields = getExtraFields(draft, ownedKeys);
@@ -108,10 +108,10 @@ export const EntryModal: React.FC<EntryModalProps> = ({
   const warnings = allIssues.filter((issue) => !issue.blocking);
   const blocking = allIssues.filter((issue) => issue.blocking);
 
-  const save = () => {
+  const apply = () => {
     setSubmitted(true);
     if (nameError || blocking.length || hasJsonError) return;
-    onSave?.(draft, id);
+    onApply?.(draft, id);
   };
 
   return (
@@ -124,7 +124,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!readOnly) save();
+          if (!readOnly) apply();
         }}
       >
         <Modal.Body>
@@ -221,7 +221,7 @@ export const EntryModal: React.FC<EntryModalProps> = ({
           </Button>
           {!readOnly && (
             <Button type="submit" $variant={ThemeVariant.Primary}>
-              {saveLabel}
+              {actionLabel}
             </Button>
           )}
         </Modal.Footer>
