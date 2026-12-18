@@ -29,7 +29,7 @@ import type {
   ReferenceStatus,
 } from "@/types";
 
-import { ResourceSourceSelect } from "./ResourceSourceSelect";
+import { ResourceSourceSelect } from "@/components/resources/ResourceSourceSelect";
 import { Muted, SourceControls } from "./StorePages.styles";
 
 export type DraftObject = AuthenticationInformation &

@@ -45,7 +45,7 @@ import {
   type DraftObject,
   type FieldsProps,
 } from "./CacaoResourceFields";
-import { ResourceSourceFeedback } from "./ResourceSourceSelect";
+import { ResourceSourceFeedback } from "@/components/resources/ResourceSourceSelect";
 import { saveCacaoResource, type CacaoSnapshot } from "./saveCacaoResource";
 
 const ModalForm = styled.form`

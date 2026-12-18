@@ -40,13 +40,15 @@ import {
   StepDescription,
   StepName,
   StepSummary,
+} from "./ManualActionModal.styles";
+import {
   VariableInputContainer,
   VariableLabel,
   VariableList,
   VariableName,
   VariableRow,
   VariableType,
-} from "./ManualActionModal.styles";
+} from "@/components/VariableList";
 
 interface ManualActionModalProps {
   activeStep: StepExecutionReport | null;

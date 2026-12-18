@@ -5,12 +5,3 @@ export const Description = styled.p`
   font: ${({ theme }) => theme.typography.body.font};
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
-
-export {
-  VariableInputContainer,
-  VariableLabel,
-  VariableList,
-  VariableName,
-  VariableRow,
-  VariableType,
-} from "@/pages/main-page/monitoring-page/timeline-tab-view/ManualActionModal.styles";

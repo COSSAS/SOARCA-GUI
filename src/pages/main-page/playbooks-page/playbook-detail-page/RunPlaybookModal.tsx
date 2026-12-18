@@ -24,15 +24,15 @@ import {
 } from "@/components";
 import type { Execution, Playbook, PlaybookResolve, Variables } from "@/types";
 
+import { Description } from "./RunPlaybookModal.styles";
 import {
-  Description,
   VariableInputContainer,
   VariableLabel,
   VariableList,
   VariableName,
   VariableRow,
   VariableType,
-} from "./RunPlaybookModal.styles";
+} from "@/components/VariableList";
 
 const formatStatus = (status: string) =>
   (STATUS_LABELS as Record<string, string>)[status] ?? status;

@@ -19,15 +19,15 @@ import {
   ThemeVariant,
 } from "@/components";
 import type { MappingSource } from "@/types";
-import { MappingVersionSelect } from "@/pages/main-page/store-pages/MappingVersionSelect";
+import { MappingVersionSelect } from "@/components/resources/MappingVersionSelect";
 import {
   LookupError,
   sourceFromValue,
   sourceLookups,
   sourceValue,
   useResourceSources,
-} from "@/pages/main-page/store-pages/ResourceSourceSelect";
-import { VariableFormModal } from "@/pages/main-page/store-pages/VariableFormModal";
+} from "@/components/resources/ResourceSourceSelect";
+import { VariableFormModal } from "@/components/resources/VariableFormModal";
 
 import {
   generatedPlaybookVariableName,
