@@ -158,6 +158,7 @@ it.each([
         </ThemedApp>
       </ThemeModeProvider>,
     );
-    expect(screen.queryByText("Resources") !== null).toBe(visible);
+    const link = screen.queryByRole("link", { name: "Resources" });
+    expect(link?.getAttribute("href")).toBe(visible ? "/variables" : undefined);
   },
 );

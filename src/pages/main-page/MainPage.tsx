@@ -11,7 +11,7 @@ import {
   type TablerIcon,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { matchPath, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, matchPath, Outlet, useLocation } from "react-router";
 
 import logoDark from "@/assets/soarca-logo-cropped-dark.svg";
 import logo from "@/assets/soarca-logo-cropped.svg";
@@ -99,7 +99,6 @@ const COLLAPSED_KEY = "soarca-sidebar-collapsed";
 
 export const MainPage: React.FC = () => {
   const auth = useAuth();
-  const navigate = useNavigate();
   const { resolved } = useThemeMode();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(
@@ -109,10 +108,6 @@ export const MainPage: React.FC = () => {
   const toggleCollapsed = () => {
     localStorage.setItem(COLLAPSED_KEY, String(!collapsed));
     setCollapsed(!collapsed);
-  };
-
-  const handleNavigation = (path: string) => {
-    navigate(path);
   };
 
   return (
@@ -131,9 +126,10 @@ export const MainPage: React.FC = () => {
           {!auth.isLoading && (
             <RequirePermission permission={Permissions.PlaybookWrite}>
               <SidebarAction
+                as={Link}
+                to={PATHS.PLAYBOOKS.NEW}
                 $variant={ThemeVariant.Primary}
                 title={collapsed ? "New playbook" : undefined}
-                onClick={() => handleNavigation(PATHS.PLAYBOOKS.NEW)}
               >
                 <Icon $icon={IconFilePlus} />
                 <SidebarActionLabel $hidden={collapsed}>
@@ -156,6 +152,8 @@ export const MainPage: React.FC = () => {
               return (
                 <NavItem
                   key={route.label}
+                  as={Link}
+                  to={target.path}
                   $isActive={route.pages.some(
                     (page) =>
                       !!matchPath(
@@ -164,7 +162,6 @@ export const MainPage: React.FC = () => {
                       ),
                   )}
                   title={collapsed ? route.label : undefined}
-                  onClick={() => handleNavigation(target.path)}
                 >
                   <Icon $icon={route.icon} />
                   <SidebarLabel $hidden={collapsed}>{route.label}</SidebarLabel>
